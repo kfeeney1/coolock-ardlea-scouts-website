@@ -16,8 +16,7 @@ function checkFixture(bytes: number, ceiling = 20000, historical = false, missin
     if (!missing) writeFileSync(join(root, path), "é".repeat(Math.floor(bytes / 2)) + (bytes % 2 ? "x" : ""));
     writeFileSync(join(root, "scripts/source-complexity-baseline.json"), JSON.stringify({
       thresholdBytes: 25000,
-      growthAllowanceBytes: 2048,
-      knownLargeFiles: historical ? { [path]: 30000 } : {},
+      ...(historical ? { knownLargeFiles: { [path]: 30000 }, growthAllowanceBytes: 2048 } : {}),
       headroomCeilings: { [path]: ceiling },
     }));
     writeFileSync(join(root, "guard.mjs"), guard);
@@ -36,7 +35,7 @@ test("headroom guard accepts the boundary and rejects a UTF-8 byte of regrowth b
 
 test("headroom guard cannot provide an oversized exemption or coexist with one", () => {
   assert.match(checkFixture(100, 30000).stderr, /at or below 25000/);
-  assert.match(checkFixture(100, 20000, true).stderr, /cannot coexist with a historical oversized allowance/);
+  assert.match(checkFixture(100, 20000, true).stderr, /Historical oversized allowances and unknown baseline fields are prohibited/);
 });
 
 test("headroom guard rejects a stale entry after deletion or rename", () => {
