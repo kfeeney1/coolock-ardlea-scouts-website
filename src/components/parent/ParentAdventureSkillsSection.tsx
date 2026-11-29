@@ -17,7 +17,7 @@ import {
   Stack,
   Typography
 } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import BadgeworkSkillGrid from "../admin/BadgeworkSkillGrid.tsx";
 import {
@@ -43,7 +43,9 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
 
+  const requestVersion = useRef(0);
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
     setLoading(true);
     setLoadError(null);
     try {
@@ -51,19 +53,24 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
       // Firestore rules for every progress read, including direct-route loads.
       const linkedMembers = await loadLinkedMembers(memberIds);
       const progress = await Promise.all(linkedMembers.map((member) => loadMemberAdventureProgress(member.id)));
+      if (version !== requestVersion.current) return;
       setMembers(linkedMembers);
       setProgressByMember(new Map(progress.map((item) => [item.memberId, item])));
       setSelectedMemberId((current) => current && linkedMembers.some((member) => member.id === current) ? current : linkedMembers[0]?.id ?? "");
       setSelectedSkillId("");
     } catch (error) {
+      if (version !== requestVersion.current) return;
       reportApplicationError(error, { area: "ParentAdventureSkillsSection", operation: "Unable to load parent Adventure Skills progress" });
       setLoadError(error);
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [memberIds]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { requestVersion.current += 1; };
+  }, [load]);
 
   const selectedMember = members.find((member) => member.id === selectedMemberId) ?? null;
   const progress = selectedMember ? progressByMember.get(selectedMember.id) : undefined;
@@ -86,7 +93,7 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
 
   return <Stack spacing={2.5} data-testid="parent-adventure-skills" data-experience={experience.redesigned ? "redesigned" : "existing"}>
     {experience.changed && <Alert severity="info">The badgework layout changed. Reload to view the latest layout.</Alert>}
-    <Typography color="text.secondary">Adventure Skills progress is read-only here. Select a skill tile to view its stages and competency points.</Typography>
+    {!experience.redesigned && <Typography color="text.secondary">Adventure Skills progress is read-only here. Select a skill tile to view its stages and competency points.</Typography>}
 
     {members.length > 1 && <FormControl fullWidth>
       <InputLabel id="parent-adventure-child-label">Child</InputLabel>
@@ -112,7 +119,7 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
 
     {selectedMember && selectedSkill && experience.redesigned && <ParentBadgeworkDetail key={`${selectedMember.id}-${selectedSkill.skillId}`} memberName={selectedMember.displayName} skill={selectedSkill} initialStage={selectedStage} onBack={() => setSelectedSkillId("")} />}
     {selectedMember && selectedSkill && !experience.redesigned && <Stack spacing={1.5} data-testid={`parent-adventure-skill-${selectedSkill.skillId}`}>
-      <Button variant="outlined" onClick={() => setSelectedSkillId("")} sx={{ alignSelf: "flex-start" }}>Back to Adventure Skills</Button>
+      <Button variant="outlined" onClick={() => setSelectedSkillId("")} sx={{ alignSelf: "flex-start", minHeight: 44 }}>Back to Adventure Skills</Button>
       <Box>
         <Typography variant="h6" color="secondary" sx={{ fontWeight: 800 }}>{selectedSkill.skillName}</Typography>
         <Typography variant="body2" color="text.secondary">{selectedSkill.completedRequirements}/{selectedSkill.totalRequirements} competency points complete · {selectedSkill.awardedStages}/{selectedSkill.stageCount} stages awarded</Typography>
