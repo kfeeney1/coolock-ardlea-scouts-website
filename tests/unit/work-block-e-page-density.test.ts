@@ -21,7 +21,10 @@ test("SW-132 removes representative generic refresh controls while preserving sc
     assert.doesNotMatch(source, />Refresh<\/Button>/);
     assert.doesNotMatch(source, />Reload<\/Button>/);
   }
-  const members = files[2];
+  const members = await read("src/components/admin/MemberManagementPanels.tsx");
+  assert.doesNotMatch(members, />Refresh<\/Button>/);
+  assert.doesNotMatch(members, />Reload<\/Button>/);
+  assert.match(files[2], /renderMemberResults\(\{ loading, memberLoadError, load,/);
   assert.doesNotMatch(files[5], /actions=\{<Button[^>]*>Refresh<\/Button>\}/);
   assert.doesNotMatch(files[6], />Refresh<\/Button>/);
   assert.doesNotMatch(files[7], />Refresh<\/Button>/);
