@@ -49,39 +49,20 @@ if (!check) {
 
 const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8"));
 const thresholdBytes = Number(baseline.thresholdBytes);
-const growthAllowanceBytes = Number(baseline.growthAllowanceBytes);
-const knownLargeFiles = baseline.knownLargeFiles ?? {};
-
-if (!Number.isFinite(thresholdBytes) || thresholdBytes < 1) {
-  throw new Error("source-complexity-baseline.json thresholdBytes must be a positive number.");
+if (thresholdBytes !== 25000 || baseline.thresholdBytes !== 25000) {
+  throw new Error("source-complexity-baseline.json thresholdBytes must be 25000.");
 }
-if (!Number.isFinite(growthAllowanceBytes) || growthAllowanceBytes < 0) {
-  throw new Error("source-complexity-baseline.json growthAllowanceBytes must be a non-negative number.");
+if (Object.keys(baseline).some((key) => !["thresholdBytes", "headroomCeilings"].includes(key))) {
+  throw new Error("Historical oversized allowances and unknown baseline fields are prohibited.");
 }
 
 const rowByPath = new Map(allRows.map((row) => [row.path, row]));
 const violations = [];
 
 for (const row of allRows) {
-  if (row.bytes <= thresholdBytes) continue;
-  const recordedBytes = knownLargeFiles[row.path];
-  if (!Number.isFinite(recordedBytes)) {
-    violations.push(`${row.path}: ${row.bytes} bytes exceeds ${thresholdBytes} without a reviewed baseline entry`);
-    continue;
+  if (row.bytes > thresholdBytes) {
+    violations.push(`${row.path}: ${row.bytes} bytes exceeds ${thresholdBytes}`);
   }
-  const maximum = recordedBytes + growthAllowanceBytes;
-  if (row.bytes > maximum) {
-    violations.push(`${row.path}: ${row.bytes} bytes exceeds reviewed baseline ${recordedBytes} + ${growthAllowanceBytes} allowance`);
-  }
-}
-
-for (const [path, recordedBytes] of Object.entries(knownLargeFiles)) {
-  if (!Number.isFinite(recordedBytes) || recordedBytes < 1) {
-    violations.push(`${path}: baseline size must be a positive number`);
-    continue;
-  }
-  const row = rowByPath.get(path);
-  if (!row) violations.push(`${path}: reviewed baseline entry no longer resolves to a tracked TypeScript/TSX file`);
 }
 
 // Refactored files may opt into a stricter ceiling to preserve architectural
@@ -91,9 +72,6 @@ for (const [path, ceiling] of Object.entries(baseline.headroomCeilings ?? {})) {
     violations.push(`${path}: headroom ceiling must be a positive integer at or below ${thresholdBytes}`);
     continue;
   }
-  if (Object.hasOwn(knownLargeFiles, path)) {
-    violations.push(`${path}: headroom ceiling cannot coexist with a historical oversized allowance`);
-  }
   const row = rowByPath.get(path);
   if (!row) violations.push(`${path}: headroom entry no longer resolves to a TypeScript/TSX file`);
   else if (row.bytes > ceiling) violations.push(`${path}: ${row.bytes} bytes exceeds preserved headroom ceiling ${ceiling}`);
@@ -102,8 +80,8 @@ for (const [path, ceiling] of Object.entries(baseline.headroomCeilings ?? {})) {
 if (violations.length) {
   console.error("\nSource-complexity regression guard failed:");
   for (const violation of violations) console.error(`- ${violation}`);
-  console.error("\nReduce the new growth or deliberately update scripts/source-complexity-baseline.json with architectural review context.");
+  console.error("\nRefactor the affected files to comply with the applicable ceiling.");
   process.exit(1);
 }
 
-console.log(`\nSource-complexity regression guard passed. New files must stay at or below ${thresholdBytes} bytes unless explicitly reviewed; known large files have a ${growthAllowanceBytes}-byte growth allowance.`);
+console.log(`\nSource-complexity regression guard passed. All guarded files must stay at or below ${thresholdBytes} bytes or their stricter headroom ceiling.`);
