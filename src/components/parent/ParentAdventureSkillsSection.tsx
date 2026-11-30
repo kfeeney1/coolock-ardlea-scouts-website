@@ -43,6 +43,7 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
 
+  const [loadedMemberIds, setLoadedMemberIds] = useState<string[] | null>(null);
   const requestVersion = useRef(0);
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
@@ -54,6 +55,7 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
       const linkedMembers = await loadLinkedMembers(memberIds);
       const progress = await Promise.all(linkedMembers.map((member) => loadMemberAdventureProgress(member.id)));
       if (version !== requestVersion.current) return;
+      setLoadedMemberIds(memberIds);
       setMembers(linkedMembers);
       setProgressByMember(new Map(progress.map((item) => [item.memberId, item])));
       setSelectedMemberId((current) => current && linkedMembers.some((member) => member.id === current) ? current : linkedMembers[0]?.id ?? "");
@@ -61,6 +63,7 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
     } catch (error) {
       if (version !== requestVersion.current) return;
       reportApplicationError(error, { area: "ParentAdventureSkillsSection", operation: "Unable to load parent Adventure Skills progress" });
+      setLoadedMemberIds(memberIds);
       setLoadError(error);
     } finally {
       if (version === requestVersion.current) setLoading(false);
@@ -77,7 +80,7 @@ export default function ParentAdventureSkillsSection({ memberIds }: { memberIds:
   const summaries = useMemo(() => progress ? parentAdventureSkillSummaries(progress) : [], [progress]);
   const selectedSkill = summaries.find((skill) => skill.skillId === selectedSkillId) ?? null;
 
-  if (loading || !experience.ready) return <OperationalLoading minHeight={180} label="Loading Adventure Skills progress" />;
+  if (loading || loadedMemberIds !== memberIds || !experience.ready) return <OperationalLoading minHeight={180} label="Loading Adventure Skills progress" />;
 
   if (loadError) {
     const message = firestoreFailureMessage(loadError, "Unable to load Adventure Skills progress right now. Please try again.");
