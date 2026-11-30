@@ -1,5 +1,6 @@
 import { Alert, Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
+import { useMemo } from "react";
 import ParentAdventureSkillsSection from "./ParentAdventureSkillsSection";
 import ParentConsentSection from "./ParentConsentSection";
 import ParentEventConsentSection from "./ParentEventConsentSection";
@@ -30,7 +31,9 @@ export default function ParentPortalSections({
   onCommitChildSelectionAfterClose,
   onConsentSaved
 }: Props) {
-  const memberIds = selectedChild ? [selectedChild.id] : [];
+  const selectedChildId = selectedChild?.id;
+  // Keep the selected-child input stable across unrelated portal updates.
+  const memberIds = useMemo(() => selectedChildId ? [selectedChildId] : [], [selectedChildId]);
   const sections = selectedChild?.sections ?? [];
   const pollSections = [...new Set(linkedChildren.flatMap((child) => child.sections))];
   const portalLinks = [
