@@ -57,7 +57,8 @@ test("Block E parent event consent uses canonical member audience snapshots", ()
   assert.doesNotMatch(parentEvents,/getDoc\(doc\(db, "events"/);
   assert.match(consent,/audienceMemberIds: \[\]/);
   assert.match(consent,/audienceVersion: 3/);
-  assert.match(parentPortalSections,/const memberIds = selectedChild \? \[selectedChild\.id\] : \[\]/);
+  assert.match(parentPortalSections,/const selectedChildId = selectedChild\?\.id;/);
+  assert.match(parentPortalSections,/const memberIds = useMemo\(\(\) => selectedChildId \? \[selectedChildId\] : \[\], \[selectedChildId\]\);/);
   assert.match(parentPortalSections,/memberIds=\{memberIds\}/);
   assert.match(parentPortal,/account\.memberIds/);
   assert.match(parentTasks,/loadParentEventConsentLinks\(memberIds, sections\)/);
