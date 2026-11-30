@@ -33,11 +33,13 @@ function desktopOnly(testInfo: TestInfo) {
   test.skip(testInfo.project.name !== "chromium", "Poll publishing and vote persistence run once on desktop Chromium.");
 }
 
-async function expectPollsAboveOverview(page: Page) {
+async function expectDashboardPollOrder(page: Page) {
   await expect.poll(() => page.evaluate(() => {
     const polls = document.querySelector('[data-testid="leader-polls"]');
-    const overview = document.querySelector('[data-testid="admin-overview"]');
-    return Boolean(polls && overview && (polls.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING));
+    const summary = document.querySelector('[data-testid="admin-overview-summary"]');
+    const dailyCards = ["next-meeting-card", "needs-attention-card"].map(id => document.querySelector(`[data-testid="${id}"]`));
+    return Boolean(polls && summary && (polls.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && dailyCards.every(card => card && (card.compareDocumentPosition(polls) & Node.DOCUMENT_POSITION_FOLLOWING)));
   })).toBe(true);
 }
 
@@ -250,7 +252,7 @@ test.describe("dashboard polls", () => {
     const leaderContext = await browser.newContext();
     const leaderPage = await leaderContext.newPage();
     await login(leaderPage, "/leader/login", cubsLeaderEmail);
-    await expectPollsAboveOverview(leaderPage);
+    await expectDashboardPollOrder(leaderPage);
     const leaderPoll = leaderPage.locator('[data-testid^="leader-poll-"]:not([data-testid^="leader-poll-manager-"])').filter({ hasText: question });
     await expect(leaderPoll).toHaveCount(1);
     await expect(leaderPoll.getByRole("radio", { name: "Hike" })).toBeVisible();
@@ -348,7 +350,7 @@ for (const account of eligibleLeaders) {
     await expect(page).toHaveURL(/\/leader$/);
     await expect(page.getByRole("heading", { name: "Leader Dashboard" })).toBeVisible();
     await expect(page.getByTestId("leader-polls")).toBeVisible();
-    await expectPollsAboveOverview(page);
+    await expectDashboardPollOrder(page);
 
     await page.getByRole("button", { name: /Open Leader Menu|Menu ·/ }).click();
     if (testInfo.project.name === "mobile-chromium") await page.getByRole("button", { name: "Programme", exact: true }).click();

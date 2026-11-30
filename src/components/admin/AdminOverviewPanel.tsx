@@ -9,12 +9,14 @@ import {
   Stack,
   Typography
 } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { loadAdminOverview, type AdminOverview } from "../../services/adminOverview";
 import { useAdminAuth } from "./AdminAuthProvider";
 import { leaderMedicalNeedsDashboardAction, loadOwnLeaderMedicalState, type LeaderMedicalState } from "../../services/leaderMedicalLifecycle";
 import { formatSiteDate } from "../../services/siteDateFormat";
+
+import LeaderPollsPanel from "./LeaderPollsPanel";
 
 const emptyOverview: AdminOverview = {
   pendingParents: 0,
@@ -31,6 +33,8 @@ const emptyOverview: AdminOverview = {
 
 export default function AdminOverviewPanel() {
   const { adminProfile } = useAdminAuth();
+  const { hash } = useLocation();
+  const pollsRef = useRef<HTMLDivElement>(null);
   const [overview, setOverview] = useState<AdminOverview>(emptyOverview);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -54,6 +58,12 @@ export default function AdminOverviewPanel() {
   }, [adminProfile]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    if (hash !== "#group-polls") return;
+    const frame = requestAnimationFrame(() => pollsRef.current?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, [hash, loading]);
 
   const scopeLabel = useMemo(() => {
     if (isAdmin) return "All sections";
@@ -98,14 +108,14 @@ export default function AdminOverviewPanel() {
           )}
 
           {medicalState && leaderMedicalNeedsDashboardAction(medicalState.status) && (
-            <Alert severity="warning" data-testid="leader-medical-action" sx={{ mb: 2 }}
+            <Alert severity="warning" data-testid="leader-medical-action" sx={{ mb: 2, flexWrap: "wrap", overflowWrap: "anywhere", "& .MuiAlert-action": { ml: { xs: 0, sm: "auto" }, pl: { xs: 0, sm: 2 } } }}
               action={<Button component={Link} to="/leader/profile/consent" variant="contained" color="warning" size="small" sx={{ minWidth: 128, whiteSpace: "nowrap" }}>Open My Form</Button>}>
               {medicalState.status === "lapsed" ? "Your Scouter Consent & Medical Form has lapsed. Review and renew it now." : "Complete your Scouter Consent & Medical Form."}
             </Alert>
           )}
           <Typography variant="h5" color="secondary" sx={{ fontWeight: 800, mb: 1.5 }}>Today &amp; Needs Attention</Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1.4fr)" }, gap: 2, mb: 3 }}>
-            <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="next-meeting-card">
+            <Paper variant="outlined" sx={{ p: 2.5, minWidth: 0, overflowWrap: "anywhere" }} data-testid="next-meeting-card">
               <Typography variant="h6" color="secondary" sx={{ fontWeight: 800, mb: 1.5 }}>Next Meeting</Typography>
               {overview.nextMeeting ? (
                 <Stack spacing={1.25}>
@@ -145,10 +155,18 @@ export default function AdminOverviewPanel() {
               )}
             </Paper>
           </Box>
+        </>
+      )}
 
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, minmax(0, 1fr))" }, gap: 2, mb: 2 }}>
+      <Box id="group-polls" ref={pollsRef} sx={{ scrollMarginTop: 24 }}>
+        <LeaderPollsPanel />
+      </Box>
+
+      {!error && !loading && (
+        <>
+          <Box data-testid="admin-overview-summary" sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))" }, gap: 2, mb: 2 }}>
             {cards.map(([label, value, path]) => (
-              <Paper key={String(label)} component={Link} to={String(path)} variant="outlined" aria-label={`${label}: ${value}`} sx={{ p: 2.5, display: "flex", flexDirection: "column", gap: 1, color: "inherit", textDecoration: "none", cursor: "pointer", transition: "transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease", "&:hover": { transform: "translateY(-2px)", boxShadow: 3, borderColor: "secondary.main" }, "&:focus-visible": { outline: "3px solid", outlineColor: "secondary.main", outlineOffset: 2 } }}>
+              <Paper key={String(label)} component={Link} to={String(path)} variant="outlined" aria-label={`${label}: ${value}`} sx={{ p: 2.5, minWidth: 0, overflowWrap: "anywhere", display: "flex", flexDirection: "column", gap: 1, color: "inherit", textDecoration: "none", cursor: "pointer", transition: "transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease", "&:hover": { transform: "translateY(-2px)", boxShadow: 3, borderColor: "secondary.main" }, "&:focus-visible": { outline: "3px solid", outlineColor: "secondary.main", outlineOffset: 2 } }}>
                 <Typography variant="h3" color="secondary" sx={{ fontWeight: 800, textAlign: "center" }}>{value}</Typography>
                 <Typography sx={{ fontWeight: 700, textAlign: "center" }}>{label}</Typography>
                 <Box sx={{ display: "flex", justifyContent: "center", mt: "auto", pt: 1 }}>
