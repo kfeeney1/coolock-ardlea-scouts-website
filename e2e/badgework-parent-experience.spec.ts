@@ -59,6 +59,8 @@ for(const redesigned of [false,true]) test(`Parent saved-data parity and read-on
     await expect(section.getByTestId("parent-adventure-skill-swimming")).toHaveCount(0);
     await expect(section.getByTestId("parent-stage-competencies")).toHaveCount(0);
     if(redesigned) await expect(section.getByRole("figure",{name:"Camping stage 1",exact:true})).toContainText(`0/${camping.stages[0].requirements.length} competencies`);
+    // The portal commits the child query only after the transient select closes.
+    await expect.poll(() => new URL(parent.url()).searchParams.get("child")).toBe(progressMemberIds[1]);
     await parent.reload();
     await expect(section).toBeVisible();
     await expect(section).toContainText("SW546 Other Member");
