@@ -126,6 +126,12 @@ test.describe("dashboard polls", () => {
     await expect(parentPoll).toBeVisible();
     await parentPoll.getByRole("radio", { name: "Outdoor activity" }).check();
     await parentPoll.getByRole("button", { name: "Save response" }).click();
+    await expect.poll(async () => {
+      const errors = await parentPage.getByTestId("parent-polls").getByRole("alert").allTextContents();
+      if (errors.length) return `Poll response failed: ${errors.join(" | ")}`;
+      return await parentPoll.getByRole("status").filter({ hasText: "Your response is saved" }).isVisible()
+        ? "response saved" : "waiting for response acknowledgement";
+    }, { message: "Parent vote must save without application errors" }).toBe("response saved");
     await expect(parentPoll.getByRole("status")).toContainText("Your response is saved");
     await parentPage.reload();
     const restoredPoll = parentPage.getByTestId(/^parent-poll-/).filter({ hasText: question });
