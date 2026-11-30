@@ -34,6 +34,7 @@ for(const redesigned of [false,true]) test(`Parent saved-data parity and read-on
     if(testInfo.project.name==="mobile-chromium")await parent.setViewportSize({width:320,height:800});
     await loginParent(parent);const section=parent.getByTestId("parent-adventure-skills");
     await expect(section).toHaveAttribute("data-experience",redesigned?"redesigned":"existing");
+    await testInfo.attach(`parent-adventure-overview-${redesigned?"redesigned":"existing"}`, {body:await parent.screenshot({fullPage:true}),contentType:"image/png"});
     await expect(section.getByRole("button",{name:/^(Save|Discard|Award|Remove award|Record badgework|Export)/})).toHaveCount(0);
     if(redesigned) {
       if(mobile) {
@@ -45,16 +46,26 @@ for(const redesigned of [false,true]) test(`Parent saved-data parity and read-on
       await section.getByRole("button",{name:`${progressMemberName} · Camping · Stage 2 · Open stage`,exact:true}).click();
       await expect(section.getByRole("heading",{name:"Stage 2 competencies",exact:true})).toBeFocused();
       await expect(section.getByTestId("parent-stage-competencies").getByText("Completed",{exact:true})).toHaveCount(1);
+      await testInfo.attach("parent-adventure-camping-stage-2", {body:await parent.screenshot({fullPage:true}),contentType:"image/png"});
       await section.getByRole("button",{name:"Camping · Show all stages",exact:true}).click();
       await expect(section.getByRole("figure",{name:"Camping stage 1",exact:true})).toContainText("Awarded");await expect(section.getByRole("figure",{name:"Camping stage 3",exact:true})).toContainText("Ready to award");
       await section.getByRole("button",{name:/Camping · Stage 3 · Open stage$/}).click();await expect(section.getByRole("heading",{name:"Stage 3 competencies",exact:true})).toBeFocused();
       await section.getByRole("button",{name:"Back to Adventure Skills",exact:true}).click();await section.getByRole("button",{name:/Swimming · Stage 1 · Open stage$/}).click();
       await section.getByRole("button",{name:"Swimming · Show all stages",exact:true}).click();await expect(section.getByRole("figure",{name:"Swimming stage 6",exact:true})).toBeVisible();await expect(section.getByRole("figure",{name:"Swimming stage 7",exact:true})).toHaveCount(0);
       await expect(section).toContainText("Original badge artwork unavailable");
-      await parent.screenshot({path:testInfo.outputPath("parent-badgework.png"),fullPage:true});
+      await testInfo.attach("parent-adventure-swimming-fallback", {body:await parent.screenshot({fullPage:true}),contentType:"image/png"});
     } else await expect(section.getByTestId("badgework-skill-tile-camping")).toBeVisible();
     await parent.getByRole("combobox",{name:"Viewing information for",exact:true}).click();await parent.getByRole("option",{name:/SW546 Other Member/}).click();await expect(parent.getByRole("status").filter({hasText:/Viewing SW546 Other Member/})).toBeVisible();
     await expect(section).toContainText("SW546 Other Member");
+    await expect(section.getByTestId("parent-adventure-skill-swimming")).toHaveCount(0);
+    await expect(section.getByTestId("parent-stage-competencies")).toHaveCount(0);
+    if(redesigned) await expect(section.getByRole("figure",{name:"Camping stage 1",exact:true})).toContainText(`0/${camping.stages[0].requirements.length} competencies`);
+    // The portal commits the child query only after the transient select closes.
+    await expect.poll(() => new URL(parent.url()).searchParams.get("child")).toBe(progressMemberIds[1]);
+    await parent.reload();
+    await expect(section).toBeVisible();
+    await expect(section).toContainText("SW546 Other Member");
+    await expect(section.getByTestId("parent-stage-competencies")).toHaveCount(0);
     if(redesigned) await expect(section.getByRole("figure",{name:"Camping stage 1",exact:true})).toContainText(`0/${camping.stages[0].requirements.length} competencies`);
     expect(await savedProgressSnapshot()).toEqual(before);
     expect(await parent.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
