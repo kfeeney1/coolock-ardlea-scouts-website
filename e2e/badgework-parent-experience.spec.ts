@@ -34,6 +34,7 @@ for(const redesigned of [false,true]) test(`Parent saved-data parity and read-on
     if(testInfo.project.name==="mobile-chromium")await parent.setViewportSize({width:320,height:800});
     await loginParent(parent);const section=parent.getByTestId("parent-adventure-skills");
     await expect(section).toHaveAttribute("data-experience",redesigned?"redesigned":"existing");
+    await parent.screenshot({path:testInfo.outputPath(`parent-adventure-overview-${redesigned?"redesigned":"existing"}.png`),fullPage:true});
     await expect(section.getByRole("button",{name:/^(Save|Discard|Award|Remove award|Record badgework|Export)/})).toHaveCount(0);
     if(redesigned) {
       if(mobile) {
@@ -55,6 +56,13 @@ for(const redesigned of [false,true]) test(`Parent saved-data parity and read-on
     } else await expect(section.getByTestId("badgework-skill-tile-camping")).toBeVisible();
     await parent.getByRole("combobox",{name:"Viewing information for",exact:true}).click();await parent.getByRole("option",{name:/SW546 Other Member/}).click();await expect(parent.getByRole("status").filter({hasText:/Viewing SW546 Other Member/})).toBeVisible();
     await expect(section).toContainText("SW546 Other Member");
+    await expect(section.getByTestId("parent-adventure-skill-swimming")).toHaveCount(0);
+    await expect(section.getByTestId("parent-stage-competencies")).toHaveCount(0);
+    if(redesigned) await expect(section.getByRole("figure",{name:"Camping stage 1",exact:true})).toContainText(`0/${camping.stages[0].requirements.length} competencies`);
+    await parent.reload();
+    await expect(section).toBeVisible();
+    await expect(section).toContainText("SW546 Other Member");
+    await expect(section.getByTestId("parent-stage-competencies")).toHaveCount(0);
     if(redesigned) await expect(section.getByRole("figure",{name:"Camping stage 1",exact:true})).toContainText(`0/${camping.stages[0].requirements.length} competencies`);
     expect(await savedProgressSnapshot()).toEqual(before);
     expect(await parent.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
