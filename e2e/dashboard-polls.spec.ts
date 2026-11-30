@@ -29,6 +29,20 @@ for (const version of ["existing", "redesigned"]) for (const manager of [true, f
         await expect(open.getByTestId(/^leader-poll-audience-results-/)).toContainText("Hike: 1 (100%)");
       } else await expect(panel.getByTestId(`leader-poll-${refs[0].id}`)).toHaveCount(0);
       for (const ref of refs.slice(1)) await expect(panel.getByTestId(`leader-poll-${ref.id}`)).toHaveCount(0);
+      if (!manager) {
+        const viewport = page.viewportSize();
+        if (viewport && viewport.width < 700) await page.setViewportSize({ width: 320, height: 760 });
+        await page.goto("/leader#group-polls");
+        for (const load of ["direct", "reload"]) {
+          if (load === "reload") await page.reload();
+          await expect(page).toHaveURL(/\/leader#group-polls$/);
+          await expect(page.getByTestId("next-meeting-card")).toBeVisible();
+          await expect(page.getByTestId("needs-attention-card")).toBeVisible();
+          await expect(panel.getByRole("heading", { name: "Group Polls" })).toBeInViewport();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        }
+        if (viewport && viewport.width < 700) await page.setViewportSize(viewport);
+      }
       await page.goto("/leader/polls");
       await expect(page.getByTestId("poll-create-form")).toBeVisible();
       await expect(page.getByTestId(`leader-poll-manager-${refs[1].id}`)).toContainText("draft");
