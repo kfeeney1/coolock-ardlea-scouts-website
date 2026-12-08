@@ -109,7 +109,9 @@ test("admin can add, check out and check in stock from its record and verify per
   await expect(checkoutSelector).toBeVisible();
   await expect(checkoutSelector).toContainText("Scouts");
   await expect(returnQuantity).toHaveAttribute("max", "2");
-  await testInfo.attach("return-desktop", { body: await returnDialog.screenshot(), contentType: "image/png" });
+  const desktopScreenshot = testInfo.outputPath("sw-634-after-desktop.png");
+  await returnDialog.screenshot({ path: desktopScreenshot });
+  await testInfo.attach("return-desktop", { path: desktopScreenshot, contentType: "image/png" });
 
   const desktopViewport = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 720 });
@@ -117,7 +119,9 @@ test("admin can add, check out and check in stock from its record and verify per
   expect(dialogBounds?.x).toBeGreaterThanOrEqual(0);
   expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(320);
   await expect(confirmReturn).toBeInViewport();
-  await testInfo.attach("return-320px", { body: await returnDialog.screenshot(), contentType: "image/png" });
+  const mobileScreenshot = testInfo.outputPath("sw-634-after-320px.png");
+  await returnDialog.screenshot({ path: mobileScreenshot });
+  await testInfo.attach("return-320px", { path: mobileScreenshot, contentType: "image/png" });
   await page.setViewportSize(desktopViewport);
 
   await returnQuantity.fill("1");
@@ -137,8 +141,8 @@ test("admin can add, check out and check in stock from its record and verify per
   await expect(page.getByTestId("equipment-record-summary")).toContainText("0 checked out");
   await page.getByRole("button", { name: "History", exact: true }).click();
   const history = page.getByRole("dialog", { name: `${itemName} history` });
-  await expect(history.getByText("Checked out", { exact: true })).toBeVisible();
-  await expect(history.getByText("Returned", { exact: true })).toBeVisible();
+  await expect(history.getByText("Checked out", { exact: true })).toHaveCount(2);
+  await expect(history.getByText("Returned", { exact: true })).toHaveCount(3);
   await history.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "Back", exact: true }).click();
 
