@@ -65,6 +65,14 @@ test("admin can add, check out and check in stock from its record and verify per
   await expect(inventoryCard.getByText("1 available", { exact: true })).toBeVisible();
   await expect(inventoryCard.getByText("2 checked out", { exact: true })).toBeVisible();
 
+  await page.getByRole("button", { name: "Check out equipment" }).click();
+  await checkoutDialog.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Cubs" }).click();
+  await checkoutDialog.getByRole("spinbutton", { name: `Qty for ${itemName}` }).fill("1");
+  await checkoutDialog.getByRole("button", { name: "Confirm checkout" }).click();
+  await expect(checkoutDialog).toBeHidden();
+  await expect(inventoryCard.getByText("3 checked out", { exact: true })).toBeVisible();
+
   const itemTestId = await inventoryCard.getAttribute("data-testid");
   const itemId = itemTestId?.replace("equipment-inventory-card-", "");
   expect(itemId).toBeTruthy();
@@ -72,11 +80,53 @@ test("admin can add, check out and check in stock from its record and verify per
   await expect(page).toHaveURL(new RegExp(`/leader/equipment/${itemId}$`));
   const record = page.getByTestId("equipment-record-summary");
   await expect(page.getByRole("heading", { name: itemName, exact: true })).toBeVisible();
-  await expect(record).toContainText("2 checked out");
-  await record.getByRole("button", { name: "Check in / Return", exact: true }).click();
+  await expect(record).toContainText("3 checked out");
+  const returnButton = record.getByRole("button", { name: "Check in / Return", exact: true });
   const returnDialog = page.getByRole("dialog", { name: `Check in / Return ${itemName}` });
-  await expect(returnDialog.getByText("2 currently checked out")).toBeVisible();
-  await returnDialog.getByRole("button", { name: "Confirm check in" }).click();
+  const checkoutSelector = returnDialog.getByRole("combobox", { name: "Checkout" });
+  const returnQuantity = returnDialog.getByRole("spinbutton", { name: "Quantity to check in" });
+  const confirmReturn = returnDialog.getByRole("button", { name: "Confirm check in" });
+
+  await returnButton.click();
+  await expect(returnDialog.getByText("Select the section checkout that is returning this equipment.")).toBeVisible();
+  await checkoutSelector.click();
+  await page.getByRole("option", { name: /Scouts.*2 checked out/ }).click();
+  await expect(returnDialog.getByRole("status")).toContainText(/Scouts checkout · due/);
+  await expect(returnQuantity).toHaveValue("2");
+  await returnQuantity.fill("3");
+  await expect(confirmReturn).toBeDisabled();
+  await checkoutSelector.click();
+  await page.getByRole("option", { name: /Cubs.*1 checked out/ }).click();
+  await expect(returnDialog.getByRole("status")).toContainText(/Cubs checkout · due/);
+  await expect(returnQuantity).toHaveValue("1");
+  await expect(returnQuantity).toHaveAttribute("max", "1");
+  await confirmReturn.click();
+  await expect(returnDialog).toBeHidden();
+  await expect(record).toContainText("2 checked out");
+  await expect(returnButton).toBeFocused();
+
+  await returnButton.click();
+  await expect(checkoutSelector).toBeVisible();
+  await expect(checkoutSelector).toContainText("Scouts");
+  await expect(returnQuantity).toHaveAttribute("max", "2");
+  await testInfo.attach("return-desktop", { body: await returnDialog.screenshot(), contentType: "image/png" });
+
+  const desktopViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 720 });
+  const dialogBounds = await returnDialog.boundingBox();
+  expect(dialogBounds?.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(320);
+  await expect(confirmReturn).toBeInViewport();
+  await testInfo.attach("return-320px", { body: await returnDialog.screenshot(), contentType: "image/png" });
+  await page.setViewportSize(desktopViewport);
+
+  await returnQuantity.fill("1");
+  await confirmReturn.click();
+  await expect(returnDialog).toBeHidden();
+  await expect(record).toContainText("1 checked out");
+  await returnButton.click();
+  await expect(returnQuantity).toHaveValue("1");
+  await confirmReturn.click();
   await expect(returnDialog).toBeHidden();
   await expect(record).toContainText("0 checked out");
   // Reload only until the new document navigation commits; the following

@@ -1,3 +1,4 @@
+import { equipmentDialogSx, equipmentCardSx } from "./equipmentPresentation";
 import DatePickerField from "../DatePickerField";
 import { applicationErrorMessage } from "../../services/applicationErrors.ts";
 import {
@@ -159,7 +160,7 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
             <Stack spacing={1.25}>{sectionLoans.map((loan) => {
               const outstanding = loan.lines.filter((line) => outstandingLoanQuantity(line) > 0);
               const canReturn = canUseEquipmentForSection(profile, loan.section);
-              return <Paper key={loan.id} data-testid={`equipment-loan-${loan.id}`} variant="outlined" sx={{ p: 2 }}>
+              return <Paper key={loan.id} data-testid={`equipment-loan-${loan.id}`} variant="outlined" sx={equipmentCardSx}>
                 <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { xs: "stretch", md: "center" } }}>
                   <Box>
                     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mb: 1 }}>
@@ -179,8 +180,8 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
       </Stack>}
     </Paper>
 
-    <Dialog open={checkoutOpen} onClose={() => !saving && setCheckoutOpen(false)} fullWidth maxWidth="md">
-      <DialogTitle>Check out equipment</DialogTitle>
+    <Dialog sx={equipmentDialogSx} open={checkoutOpen} onClose={() => !saving && setCheckoutOpen(false)} fullWidth maxWidth="md" aria-labelledby="equipment-checkout-title">
+      <DialogTitle id="equipment-checkout-title">Check out equipment</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <FormControl ref={sectionControl} fullWidth required error={Boolean(sectionError)} data-testid="checkout-section-field">
@@ -198,7 +199,7 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
           <Stack spacing={1.25}>{activeItems.map((item) => {
             const available = availableEquipmentQuantity(item);
             const quantity = Object.hasOwn(checkoutQuantities, item.id) ? checkoutQuantities[item.id] : 0;
-            return <Paper key={item.id} data-testid={`equipment-checkout-item-${item.id}`} variant="outlined" sx={{ p: 1.5 }}>
+            return <Paper key={item.id} data-testid={`equipment-checkout-item-${item.id}`} variant="outlined" sx={equipmentCardSx}>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
                 <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 700 }}>{item.name}</Typography><Typography variant="body2" color="text.secondary">{item.category} · {available} available after current checkouts and reservations</Typography></Box>
                 <TextField label={`Qty for ${item.name}`} type="number" value={numericInputDisplayValue(quantity)} disabled={available === 0} onChange={(event) => setCheckoutQuantities((current) => ({ ...current, [item.id]: parseOptionalNumberInput(event.target.value) }))} slotProps={{ htmlInput: { min: 0, max: available, step: 1 } }} sx={{ width: { sm: 160 } }} />
@@ -207,15 +208,15 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
           })}</Stack>
         </Stack>
       </DialogContent>
-      <DialogActions><Button onClick={() => setCheckoutOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitCheckout()} disabled={saving}>{saving ? "Checking out…" : "Confirm checkout"}</Button></DialogActions>
+      <DialogActions><Button variant="text" color="secondary" onClick={() => setCheckoutOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitCheckout()} disabled={saving}>{saving ? "Checking out…" : "Confirm checkout"}</Button></DialogActions>
     </Dialog>
 
-    <Dialog open={Boolean(returningLoan)} onClose={() => !saving && setReturningLoan(null)} fullWidth maxWidth="sm">
-      <DialogTitle>Return equipment{returningLoan ? ` · ${returningLoan.section}` : ""}</DialogTitle>
+    <Dialog sx={equipmentDialogSx} open={Boolean(returningLoan)} onClose={() => !saving && setReturningLoan(null)} fullWidth maxWidth="sm" aria-labelledby="equipment-holdings-return-title">
+      <DialogTitle id="equipment-holdings-return-title">Return equipment{returningLoan ? ` · ${returningLoan.section}` : ""}</DialogTitle>
       <DialogContent dividers>
         {returningLoan && <Stack spacing={1.5}>{returningLoan.lines.filter((line) => outstandingLoanQuantity(line) > 0).map((line) => {
           const outstanding = outstandingLoanQuantity(line);
-          return <Paper key={line.itemId} data-testid={`equipment-return-item-${line.itemId}`} variant="outlined" sx={{ p: 1.5 }}>
+          return <Paper key={line.itemId} data-testid={`equipment-return-item-${line.itemId}`} variant="outlined" sx={equipmentCardSx}>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
               <Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 700 }}>{line.itemName}</Typography><Typography variant="body2" color="text.secondary">{outstanding} currently checked out</Typography></Box>
               <TextField label="Return" type="number" value={numericInputDisplayValue(returnQuantities[line.itemId])} onChange={(event) => setReturnQuantities((current) => ({ ...current, [line.itemId]: parseOptionalNumberInput(event.target.value) }))} slotProps={{ htmlInput: { min: 0, max: outstanding, step: 1 } }} sx={{ width: { sm: 130 } }} />
@@ -223,7 +224,7 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
           </Paper>;
         })}</Stack>}
       </DialogContent>
-      <DialogActions><Button onClick={() => setReturningLoan(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitReturn()} disabled={saving}>{saving ? "Returning…" : "Confirm return"}</Button></DialogActions>
+      <DialogActions><Button variant="text" color="secondary" onClick={() => setReturningLoan(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitReturn()} disabled={saving}>{saving ? "Returning…" : "Confirm return"}</Button></DialogActions>
     </Dialog>
   </>;
 }

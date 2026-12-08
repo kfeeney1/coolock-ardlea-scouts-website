@@ -1,3 +1,4 @@
+import { equipmentDialogSx, equipmentCardSx } from "./equipmentPresentation";
 import { applicationErrorMessage } from "../../services/applicationErrors.ts";
 import {
   Alert,
@@ -122,15 +123,21 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
 
   const selectedSource = sources.find((source) => source.id === sourceId) ?? null;
 
+  const [reportRecorded, setReportRecorded] = useState(false);
+  const [reportWarning, setReportWarning] = useState("");
+
   const openDialog = () => {
     setSourceId(sources.length === 1 ? sources[0].id : "");
     setType("damaged");
     setQuantity(1);
     setDescription("");
+    setReportRecorded(false);
+    setReportWarning("");
     setOpen(true);
   };
 
   const submit = async () => {
+    if (saving) return;
     onError("");
     if (!selectedSource) return onError("Choose the equipment connected to the issue.");
     if (quantity === null || !Number.isInteger(quantity) || quantity <= 0 || quantity > selectedSource.maximum) {
@@ -151,15 +158,15 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
     try {
       const incidentId = await reportEquipmentIncident(request);
       setOpen(false);
-      setSaving(false);
+      setReportRecorded(true);
       if (incidentRequiresUrgentNotification(type)) {
         try {
           await sendEquipmentIncidentNotification(incidentId);
         } catch (notificationError) {
-          onError(applicationErrorMessage(notificationError, "The equipment issue was recorded and is visible on the dashboard, but the email notification could not be sent.", "EquipmentIncidentsPanel"));
+          setReportWarning(applicationErrorMessage(notificationError, "The email notification could not be sent.", "EquipmentIncidentsPanel"));
         }
       }
-      await onChanged();
+      await onChanged().catch(() => onError("Refresh the equipment issues list to see the recorded issue."));
     } catch (error) {
       onError(applicationErrorMessage(error, "Unable to report the equipment issue.", "EquipmentIncidentsPanel"));
     } finally {
@@ -212,12 +219,14 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
         </Box>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
           {viewAllTo && <Button component={Link} to={viewAllTo} variant="outlined" color="secondary">View reported issues</Button>}
-          <Button variant="contained" color="warning" onClick={openDialog} disabled={sources.length === 0}>Report issue</Button>
+          <Button variant="contained" color="warning" onClick={openDialog} disabled={saving || sources.length === 0}>Report issue</Button>
         </Stack>
       </Stack>
 
+      {reportRecorded && <Alert severity="success" sx={{ mt: 2 }}>Equipment issue recorded.</Alert>}
+      {reportWarning && <Alert severity="warning" sx={{ mt: 1 }}>{reportWarning}</Alert>}
       {showIssueList && (visibleIncidents.length === 0 ? <Alert severity="success" sx={{ mt: 2 }}>No open equipment issues in your scope.</Alert> : <Stack spacing={1.25} sx={{ mt: 2 }}>
-        {visibleIncidents.map((incident) => <Paper key={incident.id} variant="outlined" id={`equipment-issue-${incident.id}`} data-testid={`equipment-incident-${incident.id}`} aria-label={`${incidentTypeLabel(incident.type)} issue for ${incident.itemName}, ${incidentStatusLabel(incident.status)}`} sx={{ p: 1.75, minWidth: 0, borderWidth: highlightedIncidentId === incident.id ? 2 : 1, scrollMarginTop: "96px" }}>
+        {visibleIncidents.map((incident) => <Paper key={incident.id} variant="outlined" id={`equipment-issue-${incident.id}`} data-testid={`equipment-incident-${incident.id}`} aria-label={`${incidentTypeLabel(incident.type)} issue for ${incident.itemName}, ${incidentStatusLabel(incident.status)}`} sx={{ ...equipmentCardSx, borderWidth: highlightedIncidentId === incident.id ? 2 : 1, scrollMarginTop: "96px" }}>
           <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ justifyContent: "space-between", alignItems: { xs: "stretch", md: "center" } }}>
             <Box sx={{ minWidth: 0 }}>
               <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
@@ -231,7 +240,7 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
             </Box>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { xs: "stretch", sm: "center" } }}>
               {incidentRequiresUrgentNotification(incident.type) && <Chip size="small" variant="outlined" color={incident.notificationState === "failed" ? "error" : incident.notificationState === "sent" ? "success" : "warning"} label={incident.notificationState === "sent" ? "Email sent" : incident.notificationState === "failed" ? "Email failed" : "Email pending"} />}
-              {manager && incident.status === "reported" && <Button size="small" variant="outlined" onClick={() => void investigate(incident)} disabled={saving}>Start investigation</Button>}
+              {manager && incident.status === "reported" && <Button size="small" variant="outlined" color="success" onClick={() => void investigate(incident)} disabled={saving}>Start investigation</Button>}
               {manager && <Button size="small" variant="contained" color="success" onClick={() => openResolution(incident)} disabled={saving}>Resolve</Button>}
             </Stack>
           </Stack>
@@ -239,8 +248,8 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
       </Stack>)}
     </Paper>
 
-    <Dialog open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="sm">
-      <DialogTitle>Report equipment issue</DialogTitle>
+    <Dialog sx={equipmentDialogSx} open={open} onClose={() => !saving && setOpen(false)} fullWidth maxWidth="sm" aria-labelledby="equipment-report-issue-title">
+      <DialogTitle id="equipment-report-issue-title">Report equipment issue</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <FormControl fullWidth>
@@ -263,11 +272,11 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
           {incidentRequiresUrgentNotification(type) && <Alert severity="info">Submitting this report will notify the Quartermaster / Bo'sun and Group Leadership on their dashboard and by email.</Alert>}
         </Stack>
       </DialogContent>
-      <DialogActions><Button onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="warning" onClick={() => void submit()} disabled={saving}>{saving ? "Reporting…" : "Report issue"}</Button></DialogActions>
+      <DialogActions><Button variant="text" color="secondary" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submit()} disabled={saving}>{saving ? "Reporting…" : "Report issue"}</Button></DialogActions>
     </Dialog>
 
-    <Dialog open={Boolean(resolving)} onClose={() => !saving && setResolving(null)} fullWidth maxWidth="sm">
-      <DialogTitle>Resolve equipment issue</DialogTitle>
+    <Dialog sx={equipmentDialogSx} open={Boolean(resolving)} onClose={() => !saving && setResolving(null)} fullWidth maxWidth="sm" aria-labelledby="equipment-resolve-issue-title">
+      <DialogTitle id="equipment-resolve-issue-title">Resolve equipment issue</DialogTitle>
       <DialogContent dividers>
         {resolving && <Stack spacing={2}>
           <Alert severity="info">Resolving {resolving.quantity} × {resolving.itemName}. The affected quantity will leave the unavailable count. A write-off also reduces the total stock quantity.</Alert>
@@ -285,7 +294,7 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
           {resolution === "written-off" && <Alert severity="warning">Writing off this incident permanently reduces the equipment total by {resolving.quantity}.</Alert>}
         </Stack>}
       </DialogContent>
-      <DialogActions><Button onClick={() => setResolving(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitResolution()} disabled={saving}>{saving ? "Resolving…" : "Confirm resolution"}</Button></DialogActions>
+      <DialogActions><Button variant="text" color="secondary" onClick={() => setResolving(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitResolution()} disabled={saving}>{saving ? "Resolving…" : "Confirm resolution"}</Button></DialogActions>
     </Dialog>
   </>;
 }

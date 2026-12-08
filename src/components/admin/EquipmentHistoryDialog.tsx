@@ -1,3 +1,4 @@
+import { equipmentDialogSx, equipmentCardSx } from "./equipmentPresentation";
 import { formatSiteDateText, formatSiteDateTime } from "../../services/siteDateFormat";
 import { applicationErrorMessage } from "../../services/applicationErrors.ts";
 import {
@@ -33,26 +34,33 @@ function formatDate(value: Date | null): string {
 export default function EquipmentHistoryDialog({ item, onClose, onError }: Props) {
   const [history, setHistory] = useState<EquipmentHistoryEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (!item) return;
+    let current = true;
     setLoading(true);
+    setLoadError("");
     void loadEquipmentHistory(item.id)
-      .then(setHistory)
+      .then((entries) => { if (current) setHistory(entries); })
       .catch((error) => {
-        onError(applicationErrorMessage(error, "Unable to load the history for that equipment item.", "EquipmentHistoryDialog"));
+        if (!current) return;
+        const message = applicationErrorMessage(error, "Unable to load the history for that equipment item.", "EquipmentHistoryDialog");
+        setLoadError(message);
+        onError(message);
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [item, onError]);
 
-  return <Dialog open={Boolean(item)} onClose={onClose} fullWidth maxWidth="md">
-    <DialogTitle>{item ? `${item.name} history` : "Equipment history"}</DialogTitle>
+  return <Dialog sx={equipmentDialogSx} open={Boolean(item)} onClose={onClose} fullWidth maxWidth="md" aria-labelledby="equipment-history-title">
+    <DialogTitle id="equipment-history-title">{item ? `${item.name} history` : "Equipment history"}</DialogTitle>
     <DialogContent dividers>
       {item && <Stack spacing={2.5}>
         <Box>
           <Typography variant="h6" sx={{ fontWeight: 800, mb: 1.5 }}>Timeline</Typography>
-          {loading ? <Alert severity="info">Loading equipment history…</Alert> : history.length === 0 ? <Alert severity="info">No item history has been recorded yet. New stock changes, checkouts, returns, issues and movements will appear here.</Alert> : <Stack spacing={1.25}>
-            {history.map((entry) => <Paper key={entry.id} variant="outlined" sx={{ p: 2 }}>
+          {loading ? <Alert severity="info">Loading equipment history…</Alert> : loadError ? <Alert severity="error">{loadError}</Alert> : history.length === 0 ? <Alert severity="info">No item history has been recorded yet. New stock changes, checkouts, returns, issues and movements will appear here.</Alert> : <Stack spacing={1.25}>
+            {history.map((entry) => <Paper key={entry.id} variant="outlined" sx={equipmentCardSx}>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
                 <Box>
                   <Typography sx={{ fontWeight: 800 }}>{equipmentHistoryLabel(entry.type)}</Typography>
@@ -70,6 +78,6 @@ export default function EquipmentHistoryDialog({ item, onClose, onError }: Props
         </Box>
       </Stack>}
     </DialogContent>
-    <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    <DialogActions><Button variant="text" color="secondary" onClick={onClose}>Close</Button></DialogActions>
   </Dialog>;
 }
