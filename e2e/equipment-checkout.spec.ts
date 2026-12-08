@@ -117,6 +117,7 @@ test("admin can add, check out and check in stock from its record and verify per
   await page.setViewportSize({ width: 320, height: 720 });
   const dialogBounds = await returnDialog.boundingBox();
   expect(dialogBounds?.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds!.width).toBeGreaterThanOrEqual(288);
   expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(320);
   await expect(confirmReturn).toBeInViewport();
   const mobileScreenshot = testInfo.outputPath("sw-634-after-320px.png");

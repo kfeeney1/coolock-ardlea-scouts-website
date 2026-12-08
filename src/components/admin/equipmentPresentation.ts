@@ -10,7 +10,7 @@ export const equipmentCardSx = {
 
 export const equipmentDialogSx = (theme: Theme) => ({
   "& .MuiDialog-paper": {
-    [theme.breakpoints.down("sm")]: { marginInline: 8, width: "calc(100% - 16px)" },
+    [theme.breakpoints.down("sm")]: { marginInline: "8px", width: "calc(100% - 16px)" },
     overflowWrap: "anywhere"
   },
   "& .MuiDialogTitle-root": { color: "secondary.main", px: { xs: 2, sm: 3 } },
