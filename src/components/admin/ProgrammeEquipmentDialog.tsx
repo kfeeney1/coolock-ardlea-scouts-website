@@ -105,5 +105,5 @@ export default function ProgrammeEquipmentDialog({ open, sourceType, sourceId, s
     {status === "checked-out" || status === "partially-returned" ? <Alert severity="info">This plan is linked to checkout {requirement?.loanId}. Returns are recorded in Equipment & Stores; this status updates from that checkout.</Alert> : null}
     {status === "returned" && <Alert severity="success">All equipment from this programme checkout has been returned.</Alert>}
     </>}
-  </Stack></DialogContent><DialogActions><Button variant="text" color="secondary" onClick={onClose} disabled={saving}>Close</Button></DialogActions></Dialog>;
+  </Stack></DialogContent><DialogActions><Button variant="outlined" color="secondary" onClick={onClose} disabled={saving}>Close</Button></DialogActions></Dialog>;
 }

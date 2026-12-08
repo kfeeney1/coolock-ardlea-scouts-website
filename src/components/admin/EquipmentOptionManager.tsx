@@ -103,6 +103,6 @@ export default function EquipmentOptionManager({ kind, options, activeItems, ope
         </Paper>;
       })}
     </Stack></DialogContent>
-    <DialogActions><Button variant="text" color="secondary" disabled={saving} onClick={onClose}>Close</Button></DialogActions>
+    <DialogActions><Button variant="outlined" color="secondary" disabled={saving} onClick={onClose}>Close</Button></DialogActions>
   </Dialog>;
 }

@@ -78,6 +78,6 @@ export default function EquipmentHistoryDialog({ item, onClose, onError }: Props
         </Box>
       </Stack>}
     </DialogContent>
-    <DialogActions><Button variant="text" color="secondary" onClick={onClose}>Close</Button></DialogActions>
+    <DialogActions><Button variant="outlined" color="secondary" onClick={onClose}>Close</Button></DialogActions>
   </Dialog>;
 }

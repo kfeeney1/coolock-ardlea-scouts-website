@@ -208,7 +208,7 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
           })}</Stack>
         </Stack>
       </DialogContent>
-      <DialogActions><Button variant="text" color="secondary" onClick={() => setCheckoutOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitCheckout()} disabled={saving}>{saving ? "Checking out…" : "Confirm checkout"}</Button></DialogActions>
+      <DialogActions><Button variant="outlined" color="secondary" onClick={() => setCheckoutOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitCheckout()} disabled={saving}>{saving ? "Checking out…" : "Confirm checkout"}</Button></DialogActions>
     </Dialog>
 
     <Dialog sx={equipmentDialogSx} open={Boolean(returningLoan)} onClose={() => !saving && setReturningLoan(null)} fullWidth maxWidth="sm" aria-labelledby="equipment-holdings-return-title">
@@ -224,7 +224,7 @@ export default function EquipmentLoansPanel({ profile, items, loans, onChanged, 
           </Paper>;
         })}</Stack>}
       </DialogContent>
-      <DialogActions><Button variant="text" color="secondary" onClick={() => setReturningLoan(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitReturn()} disabled={saving}>{saving ? "Returning…" : "Confirm return"}</Button></DialogActions>
+      <DialogActions><Button variant="outlined" color="secondary" onClick={() => setReturningLoan(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitReturn()} disabled={saving}>{saving ? "Returning…" : "Confirm return"}</Button></DialogActions>
     </Dialog>
   </>;
 }

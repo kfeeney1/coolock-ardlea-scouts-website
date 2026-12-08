@@ -110,7 +110,7 @@ export default function EquipmentItemReturnDialog({ item, loans, profile, open, 
       </Stack>}
     </DialogContent>
     <DialogActions>
-      <Button variant="text" color="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
+      <Button variant="outlined" color="secondary" disabled={saving} onClick={onClose}>Cancel</Button>
       <Button variant="contained" color="success" disabled={saving || !selectedLoan || !selectedLine || !quantityValid} onClick={() => void submit()}>{saving ? "Checking in…" : "Confirm check in"}</Button>
     </DialogActions>
   </Dialog>;

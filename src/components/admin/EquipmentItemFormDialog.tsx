@@ -78,6 +78,6 @@ export default function EquipmentItemFormDialog({
       <TextField label="Replacement value (€)" type="number" slotProps={{ htmlInput: { min: 0, step: "0.01" } }} value={form.replacementValue ?? ""} onChange={(event) => onFormChange({ ...form, replacementValue: event.target.value === "" ? null : Number(event.target.value) })} />
       <TextField label="Notes" multiline minRows={3} value={form.notes} onChange={(event) => onFormChange({ ...form, notes: event.target.value })} />
     </Stack></DialogContent>
-    <DialogActions><Button variant="text" color="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button variant="contained" color="primary" sx={equipmentSaveSx} onClick={onSave} disabled={saving}>{saving ? "Saving…" : "Save equipment"}</Button></DialogActions>
+    <DialogActions><Button variant="outlined" color="secondary" onClick={onClose} disabled={saving}>Cancel</Button><Button variant="contained" color="primary" sx={equipmentSaveSx} onClick={onSave} disabled={saving}>{saving ? "Saving…" : "Save equipment"}</Button></DialogActions>
   </Dialog>;
 }

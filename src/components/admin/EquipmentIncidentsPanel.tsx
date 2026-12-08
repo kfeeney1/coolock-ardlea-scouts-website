@@ -272,7 +272,7 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
           {incidentRequiresUrgentNotification(type) && <Alert severity="info">Submitting this report will notify the Quartermaster / Bo'sun and Group Leadership on their dashboard and by email.</Alert>}
         </Stack>
       </DialogContent>
-      <DialogActions><Button variant="text" color="secondary" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submit()} disabled={saving}>{saving ? "Reporting…" : "Report issue"}</Button></DialogActions>
+      <DialogActions><Button variant="outlined" color="secondary" onClick={() => setOpen(false)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submit()} disabled={saving}>{saving ? "Reporting…" : "Report issue"}</Button></DialogActions>
     </Dialog>
 
     <Dialog sx={equipmentDialogSx} open={Boolean(resolving)} onClose={() => !saving && setResolving(null)} fullWidth maxWidth="sm" aria-labelledby="equipment-resolve-issue-title">
@@ -294,7 +294,7 @@ export default function EquipmentIncidentsPanel({ profile, items, loans, inciden
           {resolution === "written-off" && <Alert severity="warning">Writing off this incident permanently reduces the equipment total by {resolving.quantity}.</Alert>}
         </Stack>}
       </DialogContent>
-      <DialogActions><Button variant="text" color="secondary" onClick={() => setResolving(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitResolution()} disabled={saving}>{saving ? "Resolving…" : "Confirm resolution"}</Button></DialogActions>
+      <DialogActions><Button variant="outlined" color="secondary" onClick={() => setResolving(null)} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={() => void submitResolution()} disabled={saving}>{saving ? "Resolving…" : "Confirm resolution"}</Button></DialogActions>
     </Dialog>
   </>;
 }
