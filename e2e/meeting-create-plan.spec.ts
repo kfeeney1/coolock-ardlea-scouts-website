@@ -72,10 +72,12 @@ test("Create & plan writes once, opens today's saved record in Plan and permits 
   await open(page);
   if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 320, height: 800 });
   const title = page.getByRole("textbox", { name: "Theme / programme title", exact: true });
+  // Use the same group-local date for both writes, even if CI crosses midnight.
+  const meetingDate = groupLocalDate();
   for (const suffix of ["first", "second"]) {
     if (suffix === "second") await page.goto("/leader/weekly/create");
     await title.fill(prefix + suffix);
-    await page.getByRole("textbox", { name: /^Meeting date/ }).fill(groupLocalDate());
+    await page.getByRole("textbox", { name: /^Meeting date/ }).fill(meetingDate);
     await page.getByRole("textbox", { name: "Location", exact: true }).fill("Synthetic meeting den");
     await page.getByRole("button", { name: "Create & plan", exact: true }).dblclick();
     await expect(page).toHaveURL(/\/leader\/weekly\?meeting=.+&stage=plan$/);
@@ -87,7 +89,7 @@ test("Create & plan writes once, opens today's saved record in Plan and permits 
   }
   const records = await created(); expect(records.length).toBe(2);
   expect(new Set(records.map(doc => doc.id)).size).toBe(2);
-  expect(records.every(doc => doc.get("meetingDate") === groupLocalDate())).toBe(true);
+  expect(records.map(doc => doc.get("meetingDate"))).toEqual([meetingDate, meetingDate]);
 });
 test("Save failure retains the draft; reconnect retries without duplicate records and rollout cannot replace a draft", async ({ page }) => {
   await open(page);
