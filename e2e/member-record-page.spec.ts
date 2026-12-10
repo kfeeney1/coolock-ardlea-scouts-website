@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { verifyMemberRecordLayout } from "./helpers/memberRecordLayout";
 
 test.describe.configure({ retries: 0 });
 
@@ -129,6 +130,7 @@ test("SW-293/294/136 member medical quick access preserves Member Management con
 
   const quick = page.getByTestId("member-quick-medical");
   await expect(quick).toBeVisible();
+  await verifyMemberRecordLayout(page, testInfo);
   await expect(quick).toHaveAccessibleName(/Open quick medical information/);
   await quick.click();
 
