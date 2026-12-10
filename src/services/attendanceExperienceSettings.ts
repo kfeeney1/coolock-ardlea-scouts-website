@@ -3,7 +3,7 @@ import { auth, db } from "../firebase";
 import { ServiceFailure } from "./applicationErrors";
 
 export type AttendanceExperienceVersion = "existing" | "redesigned";
-export type ConfigurableExperience = "attendanceExperience" | "reportsExperience" | "eventEditExperience" | "eventRecordExperience";
+export type ConfigurableExperience = "attendanceExperience" | "reportsExperience" | "eventEditExperience" | "eventRecordExperience" | "parentAccessExperience";
 export function attendanceVersion(data?: Record<string, unknown>): AttendanceExperienceVersion {
   return data?.version === "redesigned" ? "redesigned" : "existing";
 }

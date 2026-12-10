@@ -157,3 +157,56 @@ test.describe("parent access management", () => {
     await assertSortedTransition();
   });
 });
+
+test("Parent Access rollout preserves deep link and explicit review at mobile and desktop widths", async ({ page }, testInfo) => {
+  desktopOnly(testInfo);
+  test.skip(!password || !adminEmail || !seededJourneyData || process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080", "Requires seeded local emulator.");
+  const { scheduleFixtureDb } = await import("./support/schedule-fixtures");
+  const setting = scheduleFixtureDb().doc("siteSettings/parentAccessExperience");
+  const previous = await setting.get();
+  const uid = "TEST_flow_parent_pending";
+  try {
+    await setting.set({ version: "existing" });
+    await loginAdmin(page);
+    await page.goto(`/leader/parent-access?parent=${uid}`);
+    const card = page.getByTestId(`parent-access-${uid}`);
+    const approval = card.getByRole("button", { name: "Approve Access", exact: true });
+    await expect(page.getByTestId("parent-management-existing")).toBeVisible();
+    await expect(card.getByRole("button", { name: "Close Child Linking" })).toBeVisible();
+    await expect(approval).toBeDisabled();
+    for (const width of [320, 393, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await testInfo.attach(`before-${width}`, { body: await card.screenshot(), contentType: "image/png" });
+    }
+    await setting.set({ version: "redesigned" });
+    await expect(page.getByTestId("parent-management-redesigned")).toBeVisible();
+    await expect(card.getByText("1 · Verify requested children")).toBeVisible();
+    await expect(card.getByText("2 · Manual member review")).toBeVisible();
+    await expect(card.getByText("3 · Review decision")).toBeVisible();
+    await expect(card.getByText("0 saved linked children")).toBeVisible();
+    await expect(approval).toBeDisabled();
+    await card.getByLabel("Search members for Test Pending Parent").fill("Riley Nolan");
+    await card.getByRole("checkbox").check();
+    await expect(approval).toBeEnabled();
+    await expect(card.getByText("1 child record(s) confirmed for approval")).toBeVisible();
+    for (const width of [320, 393, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      expect((await approval.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await testInfo.attach(`after-${width}`, { body: await card.screenshot(), contentType: "image/png" });
+    }
+    await approval.click();
+    const dialog = page.getByRole("dialog", { name: "Approve parent access?" });
+    await expect(dialog).toContainText("Riley Nolan Beavers 01");
+    await dialog.getByRole("button", { name: "Back to review" }).click();
+    await card.getByRole("checkbox").uncheck();
+    await expect(approval).toBeDisabled();
+    await setting.set({ version: "existing" });
+    await expect(page.getByTestId("parent-management-existing")).toBeVisible();
+    await expect(approval).toBeDisabled();
+    await expect(card.getByText("pending", { exact: true })).toBeVisible();
+  } finally {
+    if (previous.exists) await setting.set(previous.data()!);
+    else await setting.delete();
+  }
+});
