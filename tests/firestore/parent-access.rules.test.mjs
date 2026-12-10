@@ -83,3 +83,22 @@ test("rejection and later revocation do not expose member records", async () => 
   parentDb = testEnv.authenticatedContext("parent-1", { email: "parent@example.com" }).firestore();
   await assertFails(getDoc(doc(parentDb, "members/member-riley")));
 });
+
+test("Parent Access presentation setting is writable only by an active Super Admin", async () => {
+  await seed([
+    ["adminUsers/admin-1", { active: true, role: "admin", sections: ["Group"] }],
+    ["adminUsers/super-1", { active: true, role: "super-admin", sections: ["Group"] }],
+    ["adminUsers/leader-1", { active: true, role: "leader", sections: ["Beavers"] }]
+  ]);
+  const setting = "siteSettings/parentAccessExperience";
+  const superDb = testEnv.authenticatedContext("super-1").firestore();
+  const adminDb = testEnv.authenticatedContext("admin-1").firestore();
+  const leaderDb = testEnv.authenticatedContext("leader-1").firestore();
+  await assertFails(setDoc(doc(adminDb, setting), { version: "redesigned", updatedBy: "admin-1", updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(leaderDb, setting), { version: "redesigned", updatedBy: "leader-1", updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(superDb, setting), { version: "invalid", updatedBy: "super-1", updatedAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(superDb, setting), { version: "redesigned", updatedBy: "super-1", updatedAt: serverTimestamp() }));
+  await assertSucceeds(getDoc(doc(adminDb, setting)));
+  await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), setting)));
+  await assertSucceeds(setDoc(doc(superDb, setting), { version: "existing", updatedBy: "super-1", updatedAt: serverTimestamp() }));
+});

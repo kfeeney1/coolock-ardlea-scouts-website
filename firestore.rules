@@ -2450,7 +2450,7 @@ service cloud.firestore {
       // Public navigation reads a single non-sensitive projection. The canonical
       // Parent Login setting remains readable only by an active Super Admin.
       allow get: if (signedIn() && settingsId == "session")
-        || (signedIn() && settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "maintenanceExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience"])
+        || (signedIn() && settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "maintenanceExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience", "parentAccessExperience"])
         || (settingsId in ["parentLogin", "parentConsent", "hallHire"] && isSuperAdmin())
         || settingsId in ["hallHirePublic", "hallHireReadiness"]
         || (settingsId == "hallHireVenue" && (isSuperAdmin() || (resource.data.confirmed == true
@@ -2489,7 +2489,7 @@ service cloud.firestore {
               && _writeData.updatedBy == request.auth.uid
               && _writeData.updatedAt == request.time
               && _writeData.keys().hasOnly(["version", "sdkRevision", "updatedAt", "updatedBy"])
-            || settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience"]
+            || settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience", "parentAccessExperience"]
               && _writeData.version in ["existing", "redesigned"]
               && _writeData.updatedBy == request.auth.uid
               && _writeData.updatedAt == request.time
