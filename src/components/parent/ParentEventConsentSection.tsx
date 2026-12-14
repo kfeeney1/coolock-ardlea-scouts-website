@@ -137,14 +137,31 @@ export default function ParentEventConsentSection({ memberIds, sections, consent
           Showing {visible.length} of {events.length} upcoming consent request{events.length === 1 ? "" : "s"}.
         </Typography>
         <Box
-          sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)" }, gap: 2 }}
+          sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}
           data-testid="parent-event-consent-tiles"
         >
           {visible.map((event) => (
-            <Paper key={event.token} variant="outlined" sx={{ p: 2.5 }} data-testid={`parent-event-consent-tile-${event.token}`}>
-              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-                <Typography variant="h6" color="secondary" sx={{ fontWeight: 800 }}>{event.title}</Typography>
-                <Chip size="small" label={event.section} variant="outlined" />
+            <Paper
+              key={event.token}
+              component="article"
+              variant="outlined"
+              sx={{
+                p: { xs: 2, sm: 2.5 },
+                borderTopWidth: 4,
+                borderTopColor: "secondary.main",
+                overflowWrap: "anywhere"
+              }}
+              data-testid={`parent-event-consent-tile-${event.token}`}
+            >
+              <Typography variant="h6" component="h3" color="secondary" sx={{ fontWeight: 800, mb: 0.75 }}>
+                {event.title}
+              </Typography>
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{
+                flexWrap: "wrap",
+                "& .MuiChip-root": { height: "auto", minHeight: 24, maxWidth: "100%" },
+                "& .MuiChip-label": { whiteSpace: "normal" }
+              }}>
+                <Chip size="small" label={event.section} />
                 {event.eventType && <Chip size="small" label={event.eventType} />}
                 <Chip size="small" color="warning" label="Consent required" />
               </Stack>
@@ -152,16 +169,31 @@ export default function ParentEventConsentSection({ memberIds, sections, consent
                 {formatSiteDate(event.startDate)}{event.endDate && event.endDate !== event.startDate ? ` to ${formatSiteDate(event.endDate)}` : ""}
               </Typography>
               {event.location && <Typography color="text.secondary">{event.location}</Typography>}
-              {event.description && <Typography sx={{ mt: 1 }}>{event.description}</Typography>}
               {event.meetingPoint && <Typography variant="body2" sx={{ mt: 1 }}><strong>Meeting:</strong> {event.meetingPoint}</Typography>}
               {event.returnDetails && <Typography variant="body2"><strong>Return:</strong> {event.returnDetails}</Typography>}
+              {event.description && (
+                <Box component="details">
+                  <Box component="summary" sx={{
+                    py: 1.25,
+                    minHeight: 44,
+                    boxSizing: "border-box",
+                    cursor: "pointer",
+                    color: "secondary.main",
+                    fontWeight: 700,
+                    "&:focus-visible": { outline: "2px solid", outlineOffset: 2 }
+                  }}>
+                    Event details
+                  </Box>
+                  <Typography sx={{ whiteSpace: "pre-wrap", mb: 1 }}>{event.description}</Typography>
+                </Box>
+              )}
               <Button
                 component={Link}
                 to={`/event-consent/${event.token}`}
                 state={{ fromParentPortal: true }}
                 variant="contained"
                 color="success"
-                sx={{ mt: 2 }}
+                sx={{ mt: 1, minHeight: 44, maxWidth: "100%" }}
               >
                 Complete Event Consent
               </Button>
