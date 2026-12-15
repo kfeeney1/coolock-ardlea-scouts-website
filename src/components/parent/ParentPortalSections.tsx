@@ -17,6 +17,7 @@ type Props = {
   taskSummaryVersion: number;
   onRememberChildSelection: (childId: string) => void;
   onCommitChildSelectionAfterClose: () => void;
+  onSectionNavigate: () => void;
   onConsentSaved: () => void;
 };
 
@@ -29,6 +30,7 @@ export default function ParentPortalSections({
   taskSummaryVersion,
   onRememberChildSelection,
   onCommitChildSelectionAfterClose,
+  onSectionNavigate,
   onConsentSaved
 }: Props) {
   const selectedChildId = selectedChild?.id;
@@ -58,7 +60,15 @@ export default function ParentPortalSections({
     {selectedChild && <Typography role="status" aria-live="polite" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}>Viewing {selectedChild.displayName} · {selectedChild.sections.join(", ")}</Typography>}
     <Box id="parent-things-to-do" sx={{ scrollMarginTop: 24 }}><ParentThingsToDo memberIds={memberIds} sections={sections} refreshVersion={taskSummaryVersion} consentFlowsEnabled={consentFlowsEnabled} /></Box>
     <Box component="nav" aria-label="Parent Portal sections" sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(4, minmax(0, 1fr))" }, gap: 1, mb: 3 }} data-testid="parent-portal-menu">
-      {portalLinks.map(([label, id]) => <Button key={id} component={Link} to={`/parent?child=${encodeURIComponent(selectedChild?.id || "") }#${id}`} onClick={() => window.requestAnimationFrame(() => window.requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "auto", block: "start" })))} variant="outlined" color="secondary" sx={{
+      {portalLinks.map(([label, id]) => <Button
+        key={id}
+        component={Link}
+        to={`/parent?child=${encodeURIComponent(selectedChild?.id || "")}#${id}`}
+        onClick={(event) => {
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
+            onSectionNavigate();
+          }
+        }} variant="outlined" color="secondary" sx={{
         minHeight: 44, justifyContent: "flex-start", textAlign: "left", overflowWrap: "anywhere",
         "&.Mui-focusVisible": { outline: "2px solid", outlineOffset: 2 }
       }}>{label}</Button>)}

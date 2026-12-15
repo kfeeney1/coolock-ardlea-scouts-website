@@ -14,6 +14,7 @@ export function useParentLinkedChild(account: ParentAccount | null) {
     const [pendingChildId, setPendingChildId] = useState<string | null>(null);
     const pendingChildIdRef = useRef<string | null>(null);
     const cancelChildCommitRef = useRef<(() => void) | null>(null);
+    const [sectionNavigationVersion, setSectionNavigationVersion] = useState(0);
     const portalContentRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -98,6 +99,9 @@ export function useParentLinkedChild(account: ParentAccount | null) {
         });
     };
 
+    // Re-arm the layout observer when a section link is opened at the same hash.
+    const restartSectionScroll = () => setSectionNavigationVersion((version) => version + 1);
+
     useEffect(() => {
         if (!location.hash || !account || account.status !== "approved" || linkedChildren.length === 0) return;
         const targetId = decodeURIComponent(location.hash.slice(1));
@@ -114,7 +118,7 @@ export function useParentLinkedChild(account: ParentAccount | null) {
         };
         const scrollToTarget = () => {
             if (stoppedByUser) return;
-            document.getElementById(targetId)?.scrollIntoView({ behavior: "auto", block: "start" });
+            document.getElementById(targetId)?.scrollIntoView({ behavior: "instant", block: "start" });
             window.clearTimeout(settleTimer);
             settleTimer = window.setTimeout(() => observer.disconnect(), 750);
         };
@@ -131,7 +135,7 @@ export function useParentLinkedChild(account: ParentAccount | null) {
             window.clearTimeout(timeout);
             observer.disconnect();
         };
-    }, [location.hash, account, linkedChildren, selectedChild?.id]);
+    }, [location.hash, account, linkedChildren, selectedChild?.id, sectionNavigationVersion]);
 
     return {
         linkedChildren,
@@ -140,6 +144,7 @@ export function useParentLinkedChild(account: ParentAccount | null) {
         childrenLoadError,
         rememberChildSelection,
         commitChildSelectionAfterClose,
+        restartSectionScroll,
         portalContentRef,
     };
 }
