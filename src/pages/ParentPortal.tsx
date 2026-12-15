@@ -83,6 +83,7 @@ export default function ParentPortal() {
         childrenLoadError,
         rememberChildSelection,
         commitChildSelectionAfterClose,
+        restartSectionScroll,
         portalContentRef,
     } = useParentLinkedChild(account);
     const joinConsentToken = searchParams.get("joinToken") || "";
@@ -184,6 +185,7 @@ export default function ParentPortal() {
                 taskSummaryVersion={taskSummaryVersion}
                 onRememberChildSelection={rememberChildSelection}
                 onCommitChildSelectionAfterClose={commitChildSelectionAfterClose}
+                onSectionNavigate={restartSectionScroll}
                 onConsentSaved={() => setTaskSummaryVersion((version) => version + 1)}
             />
             </>}</Paper></Container></Box>;
