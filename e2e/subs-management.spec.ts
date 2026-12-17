@@ -16,6 +16,28 @@ test("section leader downloads a scoped individual Subs CSV", async ({ page }, i
   expect(csv).toContain('"Scouts"');
   expect(csv).toContain('"Deterministic partial payment"');
 });
-test("subs balances remain usable on desktop and mobile",async({page})=>{test.skip(!password,"Configure canonical E2E password.");await login(page);await page.goto("/leader/subs");await expect(page.getByRole("tab",{name:"Rates & classification"})).toHaveCount(0);await page.getByRole("tab",{name:"Balances & reports"}).click();const balance=page.getByTestId("subs-report-row-individual-TEST_member_scout_01");await expect(balance).toContainText("Scouts");await expect(balance).toContainText("remaining");await expect(page.getByTestId("subs-balances-report")).toBeVisible();await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);});
+test("subs balances remain usable on desktop and mobile", async ({ page }, info) => {
+  test.skip(!password, "Configure canonical E2E password.");
+  await login(page);
+  await page.goto("/leader/subs");
+  await expect(page.getByRole("tab", { name: "Rates & classification" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Balances & reports" }).click();
+  const balance = page.getByTestId("subs-report-row-individual-TEST_member_scout_01");
+  await expect(balance).toContainText("Scouts");
+  await expect(balance).toContainText("remaining");
+  await expect(page.getByTestId("subs-balances-report")).toBeVisible();
+
+  const expectNoHorizontalOverflow = async () => {
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  };
+  await expectNoHorizontalOverflow();
+  if (info.project.name === "chromium") {
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(balance).toBeVisible();
+      await expectNoHorizontalOverflow();
+    }
+  }
+});
 test("superadmin group scope resolves active members across youth sections",async({page})=>{test.skip(!password,"Configure canonical E2E password.");await login(page,"superadmin@example.com");await page.goto("/leader/subs");await expect(page.getByText("Showing all authorised sections.")).toBeVisible();await page.getByTestId("subs-member-select").click();await expect(page.getByRole("option")).not.toHaveCount(0);await expect(page.getByRole("option",{name:/Scouts$/}).first()).toBeVisible();await page.keyboard.press("Escape");await page.getByTestId("subs-section-select").click();await expect(page.getByRole("option",{name:"Cubs",exact:true})).toBeVisible();await expect(page.getByRole("option",{name:"Scouts",exact:true})).toBeVisible();await page.getByRole("option",{name:"Cubs",exact:true}).click();await expect(page.getByText("Showing Cubs.")).toBeVisible();await page.getByTestId("subs-member-select").click();await expect(page.getByRole("option",{name:/Cubs$/}).first()).toBeVisible();await expect(page.getByRole("option",{name:/Scouts$/})).toHaveCount(0);await page.keyboard.press("Escape");});
 test("section leader cannot access finance settings",async({page},info)=>{desktopOnly(info);test.skip(!password,"Configure canonical E2E password.");await login(page);await page.goto("/leader/settings");await expect(page).toHaveURL(/\/leader$/);await expect(page.getByTestId("subs-settings-panel")).toHaveCount(0);});
