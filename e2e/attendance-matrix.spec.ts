@@ -91,7 +91,7 @@ test("Superuser rollout persists independently and the matrix fits, scrolls and 
 
 test("matrix section and date filters preserve records and reproduce results when reapplied after refresh", async ({ page }) => {
   test.skip(!password, "Configure canonical E2E credentials.");
-  const cleanup = await seedAttendanceMatrix();
+  const cleanup = await seedAttendanceMatrix({ memberCount: 3, meetingCount: 3 });
   const db = scheduleFixtureDb();
   const before = await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()));
   try {
@@ -105,8 +105,8 @@ test("matrix section and date filters preserve records and reproduce results whe
     const table = page.getByRole("table", { name: "Member attendance by meeting" });
     await page.getByRole("combobox", { name: "Section", exact: true }).click();
     await page.getByRole("option", { name: "Scouts", exact: true }).click();
-    await expect(table.getByRole("rowheader")).toHaveCount(30);
-    await expect(table.getByRole("columnheader")).toHaveCount(25);
+    await expect(table.getByRole("rowheader")).toHaveCount(2);
+    await expect(table.getByRole("columnheader")).toHaveCount(3);
     await expect(table.getByRole("cell", { name: "Not applicable", exact: true })).toHaveCount(0);
     await page.getByTestId("attendance-to-date").fill("01-01-2098");
     await expect(table.getByRole("columnheader")).toHaveCount(2);

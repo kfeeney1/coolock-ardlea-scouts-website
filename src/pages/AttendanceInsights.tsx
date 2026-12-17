@@ -207,18 +207,19 @@ function AttendanceReport({ scope, matrixOnly }: { scope: ReturnType<typeof atte
             </FormControl>
         </Box>
         <Button
-            variant="outlined"
+            variant="text"
+            color="secondary"
             startIcon={<ExpandMore sx={{ transform: showDates ? "rotate(180deg)" : undefined }} />}
             aria-expanded={showDates}
             aria-disabled={invalidDateRange || undefined}
             aria-controls={datePanelId}
             onClick={() => { if (!invalidDateRange) setDatesOpen(!datesOpen); }}
-            sx={{ mt: 2, minHeight: 44, maxWidth: "100%", textAlign: "left", justifyContent: "flex-start", overflowWrap: "anywhere" }}
+            sx={{ mt: 1, px: 1, minHeight: 44, maxWidth: "100%", textAlign: "left", justifyContent: "flex-start", overflowWrap: "anywhere" }}
         >
             Date filters · {dateLabel}
         </Button>
         <Box id={datePanelId} hidden={!showDates} sx={{ mt: 2 }}>
-            <Stack spacing={2}>
+            <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 2fr)" }, alignItems: "start" }}>
                 <FormControl>
                     <InputLabel id="attendance-period-filter-label">Scout period</InputLabel>
                     <Select
@@ -239,7 +240,7 @@ function AttendanceReport({ scope, matrixOnly }: { scope: ReturnType<typeof atte
                     onStartInputError={setFromInputError} onEndInputError={setToInputError}
                     endErrorMessage={fromDate && toDate && fromDate > toDate ? "The From date must be on or before the To date." : ""}
                 />
-            </Stack>
+            </Box>
         </Box>
         {hasActiveFilters && (
             <Button sx={{ mt: 2, ml: { sm: 1 }, minHeight: 44 }} size="small" variant="outlined" onClick={resetFilters} data-testid="attendance-reset-filters">
