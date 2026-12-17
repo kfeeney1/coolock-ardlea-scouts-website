@@ -1,5 +1,5 @@
 import { reportApplicationError } from "../../services/applicationErrors.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { financeReceiptErrorMessage } from "../../services/financeReceiptErrors";
 import {
   Alert,
@@ -49,6 +49,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: s
 }
 
 export default function FinanceReceiptControl({ transactionId, section, refreshKey = 0, failedInitialUpload, onReceiptUploaded }: Props) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const [receipts, setReceipts] = useState<FinanceReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -154,10 +155,10 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
   return <Stack spacing={1} sx={{ mt: 1.25, minWidth: 0, alignItems: "flex-start", overflowWrap: "anywhere", "& .MuiButton-root": { minHeight: 44 } }} data-testid={`finance-receipts-${transactionId}`}>
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
       {loading ? <Chip size="small" label="Checking receipt…" variant="outlined" /> : receipts.length > 0 ? <Chip size="small" label={receipts.length === 1 ? "Receipt attached" : `${receipts.length} receipts attached`} color="success" /> : error ? <Chip size="small" label="Receipt status unavailable" color="error" variant="outlined" /> : <Chip size="small" label="No receipt attached" color="warning" variant="outlined" />}
-      <Button component="label" size="small" variant="outlined" disabled={uploading || loading || removing} sx={{ minHeight: 44 }}>
+      <Button size="small" variant="outlined" disabled={uploading || loading || removing} onClick={() => fileInput.current?.click()}>
         {uploading ? "Uploading…" : receipts.length ? "Add another receipt" : "Attach receipt"}
-        <input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { const file = event.currentTarget.files?.[0] ?? null; event.currentTarget.value = ""; void upload(file); }} />
       </Button>
+      <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { const file = event.currentTarget.files?.[0] ?? null; event.currentTarget.value = ""; void upload(file); }} />
       {retryFile && !uploading && <Button type="button" size="small" variant="outlined" onClick={() => void upload(retryFile)} disabled={loading || removing}>Retry upload</Button>}
       {!loading && error && !failedFile && <Button type="button" size="small" variant="outlined" onClick={() => void refresh()} disabled={uploading || removing}>Retry receipt check</Button>}
     </Stack>

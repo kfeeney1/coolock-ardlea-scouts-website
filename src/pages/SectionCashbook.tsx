@@ -2,8 +2,8 @@ import { groupFinanceReportAccess } from "../security/groupFinanceReportAccess";
 import { sectionFinanceReportSections } from "../security/memberSubsExportAccess";
 import DatePickerField from "../components/DatePickerField";
 import { formatSiteDateTime } from "../services/siteDateFormat";
-import { applicationErrorMessage } from "../services/applicationErrors.ts";
-import { useEffect, useMemo, useState } from "react";
+import { applicationErrorMessage, reportApplicationError } from "../services/applicationErrors.ts";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -72,6 +72,7 @@ export default function SectionCashbook() {
   const [description, setDescription] = useState("");
   const [transactionDate, setTransactionDate] = useState(today());
   const [failedReceiptFiles, setFailedReceiptFiles] = useState<Record<string, File>>({});
+  const receiptInput = useRef<HTMLInputElement>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [countedCash, setCountedCash] = useState("");
   const [reconciliationNote, setReconciliationNote] = useState("");
@@ -184,7 +185,7 @@ export default function SectionCashbook() {
       setSuccess("Money out saved and receipt uploaded successfully.");
     } catch (receiptError) {
       setFailedReceiptFiles((files) => ({ ...files, [transactionId]: selectedReceipt }));
-      setError(applicationErrorMessage(receiptError, "Money out was saved, but the receipt did not finish uploading. Retry the receipt upload from Transaction history.", "SectionCashbook"));
+      reportApplicationError(receiptError, { area: "SectionCashbook", operation: "Upload receipt for saved transaction" });
       setReceiptFile(null);
     } finally {
       setUploadingReceipt(false);
@@ -245,10 +246,10 @@ export default function SectionCashbook() {
           </Box>
           {isMoneyOut && <Stack spacing={0.75} sx={{ mt: 2, alignItems: "flex-start" }}>
             <Typography sx={{ fontWeight: 700 }}>Receipt</Typography>
-            <Button component="label" variant="outlined" disabled={saving || uploadingReceipt} sx={{ minHeight: 44 }}>
+            <Button variant="outlined" disabled={saving || uploadingReceipt} onClick={() => receiptInput.current?.click()} sx={{ minHeight: 44 }}>
               {receiptFile ? "Change receipt" : "Attach receipt"}
-              <input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { setReceiptFile(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             </Button>
+            <input ref={receiptInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { setReceiptFile(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{receiptFile ? receiptFile.name : "Optional now; a receipt can also be attached later from Transaction history."}</Typography>
           </Stack>}
           <Button variant="contained" color="success" disabled={saving || uploadingReceipt || !section || (isCloseFloat && balanceCents <= 0)} onClick={() => void submit()} sx={{ mt: 2, minHeight: 44 }}>{uploadingReceipt ? "Uploading receipt…" : saving ? "Saving…" : type === "close-float" ? "Close float" : "Save transaction"}</Button>

@@ -129,7 +129,10 @@ test("SW-281 receipt status does not download bodies and corrected receipts surv
   const description = `SW-281 receipt ${crypto.randomUUID()}`;
   await page.getByLabel("Amount (€)").fill("0.01");
   await page.getByLabel("What was the money spent on?").fill(description);
-  await page.locator('input[type="file"]').first().setInputFiles({
+  const attachReceipt = page.getByRole("button", { name: "Attach receipt", exact: true }).first();
+  await attachReceipt.focus();
+  const [fileChooser] = await Promise.all([page.waitForEvent("filechooser"), attachReceipt.press("Enter")]);
+  await fileChooser.setFiles({
     name: "sw281-receipt.pdf",
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n%%EOF"),
