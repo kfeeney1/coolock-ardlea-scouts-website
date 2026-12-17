@@ -105,7 +105,7 @@ function FloatReport({ initialSection, permittedSections, canExport, canPrint, s
     window.print();
   };
 
-  return <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3 }, ...(showGroupLink ? { "@media print": { display: "none" } } : {}) }} data-testid="finance-reporting">
+  return <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, overflowWrap: "anywhere", "& .MuiButton-root": { minHeight: 44 }, ...(showGroupLink ? { "@media print": { display: "none" } } : {}) }} data-testid="finance-reporting">
     <Typography variant="h5" color="secondary" sx={{ fontWeight: 800 }}>Section Floats reporting</Typography>
     <Typography color="text.secondary" sx={{ mt: 0.5 }}>Review float movement, monthly totals and missing receipts.</Typography>
 
@@ -128,14 +128,14 @@ function FloatReport({ initialSection, permittedSections, canExport, canPrint, s
       <DateRangeFields startDate={fromDate} endDate={toDate} startLabel="Float from date" endLabel="Float to date" onStartDateChange={setFromDate} onEndDateChange={setToDate} />
     </Box>
 
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mt: 2, "@media print": { display: "none" } }}>
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap sx={{ mt: 2, flexWrap: "wrap", "@media print": { display: "none" } }}>
       <Button variant="outlined" onClick={() => { setSection(""); setCategory(""); setFromDate(""); setToDate(""); }}>Clear float filters</Button>
       {canExport && <Button variant="contained" color="success" disabled={loading || Boolean(error) || filtered.length === 0} onClick={exportCsv}>Export Section Floats CSV</Button>}
       {canPrint && <Button variant="outlined" color="secondary" disabled={loading || Boolean(error) || filtered.length === 0} onClick={printReport}>Print / Save PDF</Button>}
       {showGroupLink && <Button component={Link} to="/leader/reports/floats" variant="outlined">Open Group Section Floats Report</Button>}
     </Stack>
 
-    {loading ? <Typography color="text.secondary" sx={{ mt: 3 }}>Loading Section Floats report…</Typography> : <>
+    {loading ? <Typography role="status" color="text.secondary" sx={{ mt: 3 }}>Loading Section Floats report…</Typography> : <>
       <Box sx={{ mt: 3, display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4, 1fr)" }, gap: 2 }}>
         <Paper variant="outlined" sx={{ p: 2 }}><Typography variant="overline">Float top ups</Typography><Typography variant="h5" sx={{ fontWeight: 800 }}>{euro(summary.incomeCents)}</Typography></Paper>
         <Paper variant="outlined" sx={{ p: 2 }}><Typography variant="overline">Money out</Typography><Typography variant="h5" sx={{ fontWeight: 800 }}>{euro(summary.expenseCents)}</Typography></Paper>

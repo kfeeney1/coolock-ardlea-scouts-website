@@ -73,6 +73,14 @@ export default function SubsManagement() {
   }, [canGroupReport, currentPolicy, loadedScope, loading, load, period, policies, scopeKey, selected, selectedAssignment]);
   const sharedBalanceRestricted = Boolean(selectedAssignment?.accountId && !canGroupReport);
   const memberPayments = selectedAssignment ? paymentsForAssignment(selectedAssignment, visiblePayments) : [];
+  const correctedPaymentIds = new Set(memberPayments.flatMap((payment) =>
+    payment.reversalOfPaymentId ? [payment.reversalOfPaymentId] : []
+  ));
+  const correctablePaymentIds = new Set(memberPayments.filter((payment) => {
+    const member = visibleMembers.find((candidate) => candidate.id === payment.memberId);
+    return member?.displayName === payment.memberName && member.section === payment.section
+      && payment.amountCents > 0 && !payment.reversalOfPaymentId && !correctedPaymentIds.has(payment.id);
+  }).map((payment) => payment.id));
   const selectedBalance = selectedAssignment && !sharedBalanceRestricted ? balanceFor(selectedAssignment, visiblePayments) : null;
   const changeSection = (value: string) => {
     setMemberId("");
@@ -103,7 +111,7 @@ export default function SubsManagement() {
       setNote("");
       paymentOperationId.current = "";
       setMessage(selectedAssignment.accountId ? "Family subs payment recorded. Group finance can view the complete shared balance." : "Subs payment recorded.");
-      void load();
+      void load(() => setMessage("Payment recorded. Reload to update the balance."));
     } catch (e) {
       setError(applicationErrorMessage(e, "Unable to record payment.", "SubsManagement"));
     } finally {
@@ -112,7 +120,8 @@ export default function SubsManagement() {
     }
   };
   const reverse = async () => {
-    if (!correction) return;
+    if (!correction || saving || !correctablePaymentIds.has(correction.id)) return;
+    setError("");
     setSaving(true);
     try {
       await reverseSubsPayment(correction, correctionReason);
@@ -165,15 +174,11 @@ export default function SubsManagement() {
       <Container maxWidth="xl">
         <LeaderDashboardHeader />
         <LeaderPageHeader title="Subs" />
+        {message && <Alert role="status" severity="success" sx={{ mb: 2 }}>{message}</Alert>}
         {loading || loadedScope !== scopeKey ? <Paper sx={{ p: 3 }}>{loading || !error ? <Typography role="status">Loading Subs records…</Typography> : <Alert severity="error" action={<Button onClick={() => void load()}>Retry</Button>}>{error}</Alert>}</Paper> : <>
-        {error && (
+        {error && !confirmOpen && !correction && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
-          </Alert>
-        )}
-        {message && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {message}
           </Alert>
         )}
         {!currentPolicy && <Alert severity="error" sx={{ mb: 2 }} data-testid="subs-current-policy-error">No valid Subs policy is active for the current Scout year. Payments require an explicit historical Scout year with an existing classification; configure the current policy before recording current-year finance.</Alert>}
@@ -224,13 +229,20 @@ export default function SubsManagement() {
           onPaymentDateChange={(value) => { setPaymentDate(value); paymentOperationId.current = ""; }}
           onNoteChange={(value) => { setNote(value); paymentOperationId.current = ""; }}
           onReviewPayment={reviewPayment}
+          correctedPaymentIds={correctedPaymentIds}
+          correctablePaymentIds={correctablePaymentIds}
+          onCorrectPayment={(payment) => {
+            setError("");
+            setCorrectionReason("");
+            setCorrection(payment);
+          }}
           onExportMember={canExportMember ? exportMember : undefined}
         />}
         {activeTab === 1 && groupReportAccess.canOpen && <Button component={Link} to="/leader/reports/subs" sx={{ mb: 2, minHeight: 44 }}>Open Group Subs Report</Button>}
         {activeTab === 1 && <SubsBalancesReport assignments={visibleAssignments} payments={visiblePayments} policies={policies} period={period} setPeriod={setPeriod} section={effectiveSection} canGroupReport={canGroupReport} canExport={groupReportAccess.canExport} />}
         {activeTab === 2 && canGroupReport && <Paper id="family-billing" variant="outlined" sx={{ p: { xs: 2, md: 3 } }}><SubsFamilyAccountPanel members={members} policies={policies} assignments={assignments} defaultPolicyId={currentPolicy?.id ?? ""} saving={saving} onSaving={setSaving} onMessage={setMessage} onError={setError} onReload={load} /></Paper>}
-        <Dialog open={confirmOpen} onClose={() => !saving && setConfirmOpen(false)}>
-          <DialogTitle>Confirm subs payment</DialogTitle>
+        <Dialog aria-labelledby="confirm-subs-payment" open={confirmOpen} onClose={() => !saving && setConfirmOpen(false)}>
+          <DialogTitle id="confirm-subs-payment">Confirm subs payment</DialogTitle>
           <DialogContent dividers>
             <Typography>
               <strong>{selected?.displayName}</strong> · {selected?.section}
@@ -239,27 +251,29 @@ export default function SubsManagement() {
               {formatEuro(amount ? parseEuroToCents(amount) : 0)} by {paymentMethodLabel(method)} on {formatSiteDate(paymentDate)}
             </Typography>
             <Typography>Scout year: {period}</Typography>
+            {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
             {selectedAssignment?.accountId && <Typography>Applied to the shared family account.</Typography>}
             {selectedBalance && <Typography>Resulting remaining balance: {formatEuro(selectedBalance.remainingCents - (amount ? parseEuroToCents(amount) : 0))}</Typography>}
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setConfirmOpen(false)}>Cancel</Button>
-            <Button variant="contained" disabled={saving} onClick={() => void submitPayment()}>
+            <Button sx={{ minHeight: 44 }} disabled={saving} onClick={() => setConfirmOpen(false)}>Cancel</Button>
+            <Button sx={{ minHeight: 44 }} variant="contained" disabled={saving} onClick={() => void submitPayment()}>
               {saving ? "Recording…" : "Confirm payment"}
             </Button>
           </DialogActions>
         </Dialog>
-        <Dialog open={Boolean(correction)} onClose={() => !saving && setCorrection(null)}>
-          <DialogTitle>Correct payment entry</DialogTitle>
+        <Dialog aria-labelledby="correct-subs-payment" open={Boolean(correction)} onClose={() => !saving && setCorrection(null)}>
+          <DialogTitle id="correct-subs-payment">Correct payment entry</DialogTitle>
           <DialogContent dividers>
             <Alert severity="warning" sx={{ mb: 2 }}>
               The original payment remains in history. An exact linked reversal will be added to the same {correction?.accountId ? "family account" : "member ledger"}.
             </Alert>
+            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <TextField autoFocus required fullWidth label="Correction reason" value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} />
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setCorrection(null)}>Cancel</Button>
-            <Button color="warning" variant="contained" disabled={saving || !correctionReason.trim()} onClick={() => void reverse()}>
+            <Button sx={{ minHeight: 44 }} disabled={saving} onClick={() => setCorrection(null)}>Cancel</Button>
+            <Button sx={{ minHeight: 44 }} color="warning" variant="contained" disabled={saving || !correctionReason.trim()} onClick={() => void reverse()}>
               Record correction
             </Button>
           </DialogActions>

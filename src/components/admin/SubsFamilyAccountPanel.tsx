@@ -84,7 +84,7 @@ export default function SubsFamilyAccountPanel({ members, policies, assignments,
     <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
       Select every member included in one Scout-year family classification, including members in different sections. The relationship is confirmed explicitly by an authorised finance officer; the system does not infer it from names or contact details.
     </Typography>
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, gap: 2 }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
       <FormControl>
         <InputLabel id="subs-family-members-label">Family members</InputLabel>
         <Select multiple labelId="subs-family-members-label" label="Family members" value={memberIds}
@@ -110,6 +110,9 @@ export default function SubsFamilyAccountPanel({ members, policies, assignments,
     <TextField fullWidth sx={{ mt: 2 }} label="Classification evidence" value={classificationNote}
       onChange={(event) => setClassificationNote(event.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }}
       helperText={selectedPolicy?.period === scoutYearPeriodForDate(new Date().toISOString().slice(0, 10)) ? "Current-year leader classification is derived automatically from canonical leader-child relationships." : "Record the controlled source or check used to confirm this historical family classification."} data-testid="subs-family-evidence" disabled={selectedPolicy?.period === scoutYearPeriodForDate(new Date().toISOString().slice(0, 10))} />
+    {selectedMembers.length > 0 && <Typography variant="body2" sx={{ mt: 2, overflowWrap: "anywhere" }}>
+      Selected members: {selectedMembers.map((member) => member.displayName).join(", ")}
+    </Typography>}
     {total !== null && <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mt: 2, flexWrap: "wrap" }}>
       <Chip label={`${selectedMembers.length}-member ${familyTypeLabel(familyType).toLowerCase()}`} />
       <Chip label={`Shared family total ${formatEuro(total)}`} />
@@ -121,7 +124,7 @@ export default function SubsFamilyAccountPanel({ members, policies, assignments,
     {existingAssignments.length > 0 && <Alert severity="warning" sx={{ mt: 2 }}>
       One or more selected members already has an immutable classification for this Scout year. Existing financial history is not overwritten.
     </Alert>}
-    <Button variant="contained" sx={{ mt: 2.5 }} disabled={saving || !selectedPolicy || !selectedMembers.length || total === null || existingAssignments.length > 0 || (selectedPolicy?.period !== scoutYearPeriodForDate(new Date().toISOString().slice(0, 10)) && classificationNote.trim().length < 3)}
+    <Button variant="contained" sx={{ mt: 2.5, minHeight: 44 }} disabled={saving || !selectedPolicy || !selectedMembers.length || total === null || existingAssignments.length > 0 || (selectedPolicy?.period !== scoutYearPeriodForDate(new Date().toISOString().slice(0, 10)) && classificationNote.trim().length < 3)}
       onClick={() => void submit()} data-testid="subs-create-family-account">
       {saving ? "Saving…" : "Create family billing account"}
     </Button>

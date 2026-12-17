@@ -42,7 +42,7 @@ export function useSubsRecords(
     else url.searchParams.set("section", effectiveSection);
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [effectiveSection]);
-  const load = useCallback(async () => {
+  const load = useCallback(async (onFailure?: () => void) => {
     const version = ++loadVersion.current;
     setLoadedScope("");
     setLoading(true);
@@ -63,7 +63,10 @@ export function useSubsRecords(
       const currentPolicy = resolveCurrentSubsPolicy(policyRows);
       setPeriod((current) => current && policyRows.some((policy) => policy.period === current) ? current : currentPolicy?.period ?? "");
     } catch (e) {
-      if (version === loadVersion.current) setError(applicationErrorMessage(e, "Unable to load Subs data. Try again.", "SubsManagement"));
+      if (version === loadVersion.current) {
+        setError(applicationErrorMessage(e, "Unable to load Subs data. Try again.", "SubsManagement"));
+        onFailure?.();
+      }
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }

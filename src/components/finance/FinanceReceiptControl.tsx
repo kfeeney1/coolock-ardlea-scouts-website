@@ -1,5 +1,5 @@
 import { reportApplicationError } from "../../services/applicationErrors.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { financeReceiptErrorMessage } from "../../services/financeReceiptErrors";
 import {
   Alert,
@@ -28,6 +28,8 @@ interface Props {
   transactionId: string;
   section: string;
   refreshKey?: number;
+  failedInitialUpload?: File;
+  onReceiptUploaded?: (transactionId: string) => void;
 }
 
 const RECEIPT_CHECK_TIMEOUT_MS = 8000;
@@ -46,7 +48,8 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: s
   }
 }
 
-export default function FinanceReceiptControl({ transactionId, section, refreshKey = 0 }: Props) {
+export default function FinanceReceiptControl({ transactionId, section, refreshKey = 0, failedInitialUpload, onReceiptUploaded }: Props) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const [receipts, setReceipts] = useState<FinanceReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -112,6 +115,7 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
       await addFinanceReceipt(transactionId, section, file, ({ bytesTransferred, totalBytes }) => {
         setUploadProgress(totalBytes > 0 ? Math.round((bytesTransferred / totalBytes) * 100) : null);
       });
+      onReceiptUploaded?.(transactionId);
       setUploadProgress(100);
       await refresh();
     } catch (uploadError) {
@@ -139,6 +143,7 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
     }
   };
 
+  const retryFile = failedFile ?? failedInitialUpload;
   const uploadStatus = uploading
     ? uploadProgress === null
       ? "Uploading receipt…"
@@ -147,16 +152,18 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
       ? "Receipt upload complete"
       : "";
 
-  return <Stack spacing={1} sx={{ mt: 1.25, alignItems: "flex-start" }} data-testid={`finance-receipts-${transactionId}`}>
+  return <Stack spacing={1} sx={{ mt: 1.25, minWidth: 0, alignItems: "flex-start", overflowWrap: "anywhere", "& .MuiButton-root": { minHeight: 44 } }} data-testid={`finance-receipts-${transactionId}`}>
     <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
       {loading ? <Chip size="small" label="Checking receipt…" variant="outlined" /> : receipts.length > 0 ? <Chip size="small" label={receipts.length === 1 ? "Receipt attached" : `${receipts.length} receipts attached`} color="success" /> : error ? <Chip size="small" label="Receipt status unavailable" color="error" variant="outlined" /> : <Chip size="small" label="No receipt attached" color="warning" variant="outlined" />}
-      <Button component="label" size="small" variant="outlined" disabled={uploading || loading || removing} sx={{ minHeight: 40 }}>
+      <Button size="small" variant="outlined" disabled={uploading || loading || removing} onClick={() => fileInput.current?.click()}>
         {uploading ? "Uploading…" : receipts.length ? "Add another receipt" : "Attach receipt"}
-        <input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { const file = event.currentTarget.files?.[0] ?? null; event.currentTarget.value = ""; void upload(file); }} />
       </Button>
-      {failedFile && !uploading && <Button type="button" size="small" variant="outlined" onClick={() => void upload(failedFile)} disabled={loading || removing}>Retry upload</Button>}
+      <input ref={fileInput} hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { const file = event.currentTarget.files?.[0] ?? null; event.currentTarget.value = ""; void upload(file); }} />
+      {retryFile && !uploading && <Button type="button" size="small" variant="outlined" onClick={() => void upload(retryFile)} disabled={loading || removing}>Retry upload</Button>}
       {!loading && error && !failedFile && <Button type="button" size="small" variant="outlined" onClick={() => void refresh()} disabled={uploading || removing}>Retry receipt check</Button>}
     </Stack>
+
+    {failedInitialUpload && !uploading && !failedFile && <Typography variant="caption" role="status">Transaction saved. Receipt upload failed.</Typography>}
 
     {uploadStatus && <Box sx={{ width: "100%", maxWidth: 360 }} role="status" aria-live="polite">
       <Typography variant="caption">{uploadStatus}</Typography>
@@ -181,7 +188,7 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
     {error && <Alert severity="error" sx={{ py: 0 }} role="alert">{error}</Alert>}
 
     <Dialog open={viewingReceipt !== null} onClose={() => { if (!opening) setViewingReceipt(null); }} fullWidth maxWidth="md" aria-labelledby="view-receipt-title">
-      <DialogTitle id="view-receipt-title">{viewingReceipt?.fileName || "Receipt"}</DialogTitle>
+      <DialogTitle id="view-receipt-title" sx={{ overflowWrap: "anywhere" }}>{viewingReceipt?.fileName || "Receipt"}</DialogTitle>
       <DialogContent>
         {opening && <LinearProgress aria-label="Loading receipt file" />}
         {openError && <Alert severity="error">{openError}</Alert>}
@@ -189,7 +196,7 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
           ? <Box component="img" src={viewingReceipt.viewUrl} alt={`Receipt ${viewingReceipt.fileName}`} sx={{ width: "100%", objectFit: "contain" }} />
           : <Box component="iframe" src={viewingReceipt.viewUrl} title={`Receipt ${viewingReceipt.fileName}`} sx={{ width: "100%", height: "60vh", border: 0 }} />)}
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: "wrap", "& .MuiButton-root": { minHeight: 44 } }}>
         {openError && viewingReceipt && <Button onClick={() => void openReceipt(viewingReceipt)} disabled={opening}>Retry opening receipt</Button>}
         {viewingReceipt?.viewUrl && <Button component="a" href={viewingReceipt.viewUrl} target="_blank" rel="noopener noreferrer">Open receipt in new tab</Button>}
         <Button onClick={() => setViewingReceipt(null)} disabled={opening}>Close</Button>
@@ -203,7 +210,7 @@ export default function FinanceReceiptControl({ transactionId, section, refreshK
           This removes the uploaded receipt attachment{receiptToRemove?.fileName ? ` “${receiptToRemove.fileName}”` : ""}. The payment record will remain.
         </DialogContentText>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ flexWrap: "wrap", "& .MuiButton-root": { minHeight: 44 } }}>
         <Button onClick={() => setReceiptToRemove(null)} disabled={removing}>Cancel</Button>
         <Button onClick={() => void remove()} color="error" variant="contained" disabled={removing}>{removing ? "Removing…" : "Remove receipt"}</Button>
       </DialogActions>
