@@ -29,12 +29,15 @@ type Props = {
   onPaymentDateChange: (value: string) => void;
   onNoteChange: (value: string) => void;
   onReviewPayment: () => void;
+  correctedPaymentIds: ReadonlySet<string>;
+  correctablePaymentIds: ReadonlySet<string>;
+  onCorrectPayment: (payment: SubsPayment) => void;
   onExportMember?: () => void;
 };
 
 /** Payment presentation; authorisation, validation and ledger mutations stay in SubsManagement. */
 export default function SubsPaymentPanel({
-  visibleMembers, policies, memberId, period, amount, method, paymentDate, note, selectedAssignment, selectedBalance, sharedBalanceRestricted, memberPayments, error, effectiveSection, saving, paymentReady, onMemberChange, onPeriodChange, onAmountChange, onMethodChange, onPaymentDateChange, onNoteChange, onReviewPayment, onExportMember
+  visibleMembers, policies, memberId, period, amount, method, paymentDate, note, selectedAssignment, selectedBalance, sharedBalanceRestricted, memberPayments, error, effectiveSection, saving, paymentReady, onMemberChange, onPeriodChange, onAmountChange, onMethodChange, onPaymentDateChange, onNoteChange, onReviewPayment, correctedPaymentIds, correctablePaymentIds, onCorrectPayment, onExportMember
 }: Props) {
   return (
     <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, overflowWrap: "anywhere", "& .MuiButton-root": { minHeight: 44 } }}>
@@ -133,18 +136,26 @@ export default function SubsPaymentPanel({
         </Typography>
       )}
       <Stack spacing={1} sx={{ mt: 1 }}>
-        {memberPayments.map((p) => (
-          <Paper key={p.id} variant="outlined" sx={{ p: 2 }}>
+        {memberPayments.map((payment) => {
+          const status = payment.reversalOfPaymentId ? "Correction" : correctedPaymentIds.has(payment.id) ? "Corrected" : "Recorded";
+          return <Paper key={payment.id} variant="outlined" sx={{ p: 2 }}>
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-              <Typography sx={{ fontWeight: 700 }}>{formatEuro(p.amountCents)}</Typography>
-              <Chip size="small" variant="outlined" color={p.reversalOfPaymentId ? "warning" : "success"} label={p.reversalOfPaymentId ? "Correction" : "Recorded"} />
+              <Typography sx={{ fontWeight: 700 }}>{formatEuro(payment.amountCents)}</Typography>
+              <Chip size="small" variant="outlined" color={status === "Recorded" ? "success" : "warning"} label={status} />
             </Stack>
             <Typography variant="body2" color="text.secondary">
-              {formatSiteDate(p.paymentDate)} · {paymentMethodLabel(p.method)}
+              {formatSiteDate(payment.paymentDate)} · {paymentMethodLabel(payment.method)}
             </Typography>
-            {p.note && <Typography color="text.secondary">{p.note}</Typography>}
-          </Paper>
-        ))}
+            {payment.note && <Typography color="text.secondary">{payment.note}</Typography>}
+            {correctablePaymentIds.has(payment.id) && (
+              <Button variant="outlined" size="small" color="warning" disabled={saving}
+                aria-label={`Correct payment ${formatEuro(payment.amountCents)} on ${formatSiteDate(payment.paymentDate)}`}
+                onClick={() => onCorrectPayment(payment)}>
+                Correct payment
+              </Button>
+            )}
+          </Paper>;
+        })}
       </Stack>
     </Paper>
   );

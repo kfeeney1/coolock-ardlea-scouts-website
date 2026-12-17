@@ -73,6 +73,14 @@ export default function SubsManagement() {
   }, [canGroupReport, currentPolicy, loadedScope, loading, load, period, policies, scopeKey, selected, selectedAssignment]);
   const sharedBalanceRestricted = Boolean(selectedAssignment?.accountId && !canGroupReport);
   const memberPayments = selectedAssignment ? paymentsForAssignment(selectedAssignment, visiblePayments) : [];
+  const correctedPaymentIds = new Set(memberPayments.flatMap((payment) =>
+    payment.reversalOfPaymentId ? [payment.reversalOfPaymentId] : []
+  ));
+  const correctablePaymentIds = new Set(memberPayments.filter((payment) => {
+    const member = visibleMembers.find((candidate) => candidate.id === payment.memberId);
+    return member?.displayName === payment.memberName && member.section === payment.section
+      && payment.amountCents > 0 && !payment.reversalOfPaymentId && !correctedPaymentIds.has(payment.id);
+  }).map((payment) => payment.id));
   const selectedBalance = selectedAssignment && !sharedBalanceRestricted ? balanceFor(selectedAssignment, visiblePayments) : null;
   const changeSection = (value: string) => {
     setMemberId("");
@@ -112,7 +120,8 @@ export default function SubsManagement() {
     }
   };
   const reverse = async () => {
-    if (!correction) return;
+    if (!correction || saving || !correctablePaymentIds.has(correction.id)) return;
+    setError("");
     setSaving(true);
     try {
       await reverseSubsPayment(correction, correctionReason);
@@ -167,7 +176,7 @@ export default function SubsManagement() {
         <LeaderPageHeader title="Subs" />
         {message && <Alert role="status" severity="success" sx={{ mb: 2 }}>{message}</Alert>}
         {loading || loadedScope !== scopeKey ? <Paper sx={{ p: 3 }}>{loading || !error ? <Typography role="status">Loading Subs records…</Typography> : <Alert severity="error" action={<Button onClick={() => void load()}>Retry</Button>}>{error}</Alert>}</Paper> : <>
-        {error && !confirmOpen && (
+        {error && !confirmOpen && !correction && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
           </Alert>
@@ -220,6 +229,13 @@ export default function SubsManagement() {
           onPaymentDateChange={(value) => { setPaymentDate(value); paymentOperationId.current = ""; }}
           onNoteChange={(value) => { setNote(value); paymentOperationId.current = ""; }}
           onReviewPayment={reviewPayment}
+          correctedPaymentIds={correctedPaymentIds}
+          correctablePaymentIds={correctablePaymentIds}
+          onCorrectPayment={(payment) => {
+            setError("");
+            setCorrectionReason("");
+            setCorrection(payment);
+          }}
           onExportMember={canExportMember ? exportMember : undefined}
         />}
         {activeTab === 1 && groupReportAccess.canOpen && <Button component={Link} to="/leader/reports/subs" sx={{ mb: 2, minHeight: 44 }}>Open Group Subs Report</Button>}
@@ -246,17 +262,18 @@ export default function SubsManagement() {
             </Button>
           </DialogActions>
         </Dialog>
-        <Dialog open={Boolean(correction)} onClose={() => !saving && setCorrection(null)}>
-          <DialogTitle>Correct payment entry</DialogTitle>
+        <Dialog aria-labelledby="correct-subs-payment" open={Boolean(correction)} onClose={() => !saving && setCorrection(null)}>
+          <DialogTitle id="correct-subs-payment">Correct payment entry</DialogTitle>
           <DialogContent dividers>
             <Alert severity="warning" sx={{ mb: 2 }}>
               The original payment remains in history. An exact linked reversal will be added to the same {correction?.accountId ? "family account" : "member ledger"}.
             </Alert>
+            {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
             <TextField autoFocus required fullWidth label="Correction reason" value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} />
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setCorrection(null)}>Cancel</Button>
-            <Button color="warning" variant="contained" disabled={saving || !correctionReason.trim()} onClick={() => void reverse()}>
+            <Button sx={{ minHeight: 44 }} disabled={saving} onClick={() => setCorrection(null)}>Cancel</Button>
+            <Button sx={{ minHeight: 44 }} color="warning" variant="contained" disabled={saving || !correctionReason.trim()} onClick={() => void reverse()}>
               Record correction
             </Button>
           </DialogActions>
