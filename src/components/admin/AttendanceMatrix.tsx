@@ -5,8 +5,8 @@ import { formatSiteDate } from "../../services/siteDateFormat";
 const states: Record<AttendanceMatrixState, { label: string; symbol: string; color: "success" | "warning" | "default" }> = {
   present: { label: "Present", symbol: "✓", color: "success" },
   absent: { label: "Absent", symbol: "×", color: "warning" },
-  "not-applicable": { label: "Not applicable", symbol: "—", color: "default" },
-  unrecorded: { label: "Unrecorded", symbol: "?", color: "default" }
+  unrecorded: { label: "Unrecorded", symbol: "?", color: "default" },
+  "not-applicable": { label: "Not applicable", symbol: "—", color: "default" }
 };
 const mobileMemberWidth = 116;
 const desktopMemberWidth = 200;
@@ -21,7 +21,7 @@ export default function AttendanceMatrix({ matrix }: { matrix: Matrix }) {
       <Typography variant="body2" role="status" color="text.secondary" sx={{ mt: 0.5 }}>{matrix.rows.length} members · {matrix.meetings.length} meetings · Read only</Typography>
       <Typography variant="body2" sx={{ mt: 0.5 }} id="attendance-matrix-help">Compare closed meetings. Scroll across for more meetings and down for more members. Focus the table area to use arrow keys, Home and End.</Typography>
       <Stack direction="row" useFlexGap spacing={1} sx={{ mt: 2, flexWrap: "wrap" }} aria-label="Attendance legend">
-        {Object.entries(states).map(([key, state]) => <Chip key={key} size="small" variant="outlined" color={state.color} label={`${state.symbol} ${state.label}`} />)}
+        {Object.entries(states).map(([key, state]) => <Chip key={key} size="small" variant="outlined" color={state.color} label={<><span aria-hidden="true">{state.symbol}</span> {state.label}</>} sx={{ color: "text.primary" }} />)}
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Not applicable: no saved entry and outside the meeting’s section. Unrecorded: no recorded Present or Absent value.</Typography>
     </Box>
@@ -47,7 +47,7 @@ export default function AttendanceMatrix({ matrix }: { matrix: Matrix }) {
           <TableBody>{matrix.rows.map(row => <TableRow key={row.memberId}>
             <TableCell component="th" scope="row" sx={{ ...memberCell, p: 1.5, fontWeight: 700 }}>{row.displayName}</TableCell>
             {row.states.map((key, index) => <TableCell key={matrix.meetings[index].id} sx={{ textAlign: "center", py: 1.5, px: 1, bgcolor: index % 2 ? "action.hover" : "background.paper" }}>
-              <Chip size="small" variant="outlined" color={states[key].color} label={<><span aria-hidden="true">{states[key].symbol}</span> {states[key].label}</>} sx={{ maxWidth: "100%", height: "auto", "& .MuiChip-label": { whiteSpace: "normal" } }} />
+              <Chip size="small" variant="outlined" color={states[key].color} label={<><span aria-hidden="true">{states[key].symbol}</span> {states[key].label}</>} sx={{ color: "text.primary", maxWidth: "100%", height: "auto", "& .MuiChip-label": { whiteSpace: "normal" } }} />
             </TableCell>)}
           </TableRow>)}</TableBody>
         </Table>

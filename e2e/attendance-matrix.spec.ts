@@ -6,12 +6,10 @@ import { scheduleFixtureDb } from "./support/schedule-fixtures";
 const password = process.env.E2E_TEST_USER_PASSWORD;
 import { rolloutSwitch } from "./support/rollout-switches";
 
-test("Superuser rollout persists independently; matrix scroll, filters and rollback preserve summaries and records", async ({ page, isMobile }, testInfo) => {
+test("Superuser rollout persists independently and the matrix fits, scrolls and preserves attendance states", async ({ page, isMobile }, testInfo) => {
   test.skip(!password, "Configure canonical E2E credentials.");
   if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
   const cleanup = await seedAttendanceMatrix();
-  const db = scheduleFixtureDb();
-  const before = await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()));
   try {
     await loginAsLeader(page, { email: process.env.E2E_SUPER_ADMIN_EMAIL || "superadmin@example.com", password: password! });
     await page.goto("/leader/settings");
@@ -82,8 +80,29 @@ test("Superuser rollout persists independently; matrix scroll, filters and rollb
     await page.evaluate(() => window.scrollTo({ top: 0, left: 0, behavior: "instant" }));
     const panel = await scroll.locator("..").boundingBox();
     expect(panel).not.toBeNull();
-    const screenshot = await page.screenshot({ fullPage: true, clip: panel!, path: testInfo.outputPath(`attendance-matrix-${testInfo.project.name}.png`) });
-    await testInfo.attach("Attendance matrix", { body: screenshot, contentType: "image/png" });
+    const screenshot = await page.screenshot({
+      fullPage: true,
+      clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: Math.ceil(panel!.y + panel!.height + 140) },
+      path: testInfo.outputPath(`attendance-insights-${testInfo.project.name}.png`),
+    });
+    await testInfo.attach("Attendance Insights", { body: screenshot, contentType: "image/png" });
+  } finally { await cleanup(); }
+});
+
+test("matrix section and date filters preserve records and reproduce results when reapplied after refresh", async ({ page }) => {
+  test.skip(!password, "Configure canonical E2E credentials.");
+  const cleanup = await seedAttendanceMatrix();
+  const db = scheduleFixtureDb();
+  const before = await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()));
+  try {
+    await db.doc("siteSettings/attendanceExperience").set({ version: "redesigned" });
+    await loginAsLeader(page, { email: process.env.E2E_SUPER_ADMIN_EMAIL || "superadmin@example.com", password: password! });
+    await page.goto("/leader/attendance");
+    await page.getByLabel("Search members").fill("SW260");
+    await page.getByRole("button", { name: /^Date filters/ }).click();
+    await page.getByTestId("attendance-from-date").fill("01-01-2098");
+    await page.getByTestId("attendance-to-date").fill("31-01-2098");
+    const table = page.getByRole("table", { name: "Member attendance by meeting" });
     await page.getByRole("combobox", { name: "Section", exact: true }).click();
     await page.getByRole("option", { name: "Scouts", exact: true }).click();
     await expect(table.getByRole("rowheader")).toHaveCount(30);
@@ -103,18 +122,6 @@ test("Superuser rollout persists independently; matrix scroll, filters and rollb
     await page.getByTestId("attendance-from-date").fill("01-01-2098");
     await page.getByTestId("attendance-to-date").fill("01-01-2098");
     await expect(table).toHaveText(values.replace(/\s+/g, " "), { useInnerText: true });
-    await page.goto("/leader/settings");
-    await matrixSetting.click();
-    await expect(matrixSetting).toBeEnabled();
-    await expect(matrixSetting).not.toBeChecked();
-    await page.reload();
-    await expect(matrixSetting).toBeEnabled();
-    await expect(matrixSetting).not.toBeChecked();
-    await page.goto("/leader/attendance");
-    await expect(scroll).toHaveCount(0);
-    await expectAttendancePresentation(page, false);
-    await expect(page.getByTestId("meeting-average-rate")).toBeVisible();
-    await expect(page.getByTestId("attendance-member-card").first()).toBeVisible();
     expect(await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()))).toEqual(before);
   } finally { await cleanup(); }
 });
@@ -217,6 +224,8 @@ test("attendance rollout reaches a separate leader session independently of mixe
 test("Weekly Meetings opens a matrix-only view before Meeting History and keeps both existing experiences available when disabled", async ({ page }) => {
   test.skip(!password, "Configure canonical E2E credentials.");
   const cleanup = await seedAttendanceMatrix();
+  const db = scheduleFixtureDb();
+  const before = await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()));
   try {
     await loginAsLeader(page, { email: process.env.E2E_SUPER_ADMIN_EMAIL || "superadmin@example.com", password: password! });
     await page.goto("/leader/settings");
@@ -256,6 +265,9 @@ test("Weekly Meetings opens a matrix-only view before Meeting History and keeps 
     await matrixSetting.click();
     await expect(matrixSetting).toBeEnabled();
     await expect(matrixSetting).not.toBeChecked();
+    await page.reload();
+    await expect(matrixSetting).toBeEnabled();
+    await expect(matrixSetting).not.toBeChecked();
     await page.goto("/leader/weekly");
     await expect(page.getByRole("link", { name: "Attendance Matrix", exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Meeting History", exact: true })).toBeVisible();
@@ -265,6 +277,9 @@ test("Weekly Meetings opens a matrix-only view before Meeting History and keeps 
     await expect(page.getByTestId("meeting-average-rate")).toHaveCount(0);
     await page.goto("/leader/attendance");
     await expect(page.getByTestId("meeting-average-rate")).toBeVisible();
+    await expectAttendancePresentation(page, false);
+    await expect(page.getByTestId("attendance-member-card").first()).toBeVisible();
+    expect(await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()))).toEqual(before);
 
   } finally { await cleanup(); }
 });
