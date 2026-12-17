@@ -207,7 +207,7 @@ function AttendanceReport({ scope, matrixOnly }: { scope: ReturnType<typeof atte
             </FormControl>
         </Box>
         <Button
-            variant="text"
+            variant="contained"
             color="secondary"
             startIcon={<ExpandMore sx={{ transform: showDates ? "rotate(180deg)" : undefined }} />}
             aria-expanded={showDates}
