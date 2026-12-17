@@ -228,12 +228,7 @@ test("Weekly Meetings opens a matrix-only view before Meeting History and keeps 
   const before = await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()));
   try {
     await loginAsLeader(page, { email: process.env.E2E_SUPER_ADMIN_EMAIL || "superadmin@example.com", password: password! });
-    await page.goto("/leader/settings");
-    const matrixSetting = page.getByRole("switch", { name: "Attendance matrix", exact: true });
-    await expect(matrixSetting).toBeEnabled();
-    await expect(matrixSetting).not.toBeChecked();
-    await matrixSetting.click();
-    await expect(matrixSetting).toBeChecked();
+    await db.doc("siteSettings/attendanceExperience").set({ version: "redesigned" });
 
     await page.goto("/leader/weekly");
     const link = page.getByRole("link", { name: "Attendance Matrix", exact: true });
@@ -262,6 +257,8 @@ test("Weekly Meetings opens a matrix-only view before Meeting History and keeps 
     await expect(link).toBeVisible();
 
     await page.goto("/leader/settings");
+    const matrixSetting = page.getByRole("switch", { name: "Attendance matrix", exact: true });
+    await expect(matrixSetting).toBeChecked();
     await matrixSetting.click();
     await expect(matrixSetting).toBeEnabled();
     await expect(matrixSetting).not.toBeChecked();
