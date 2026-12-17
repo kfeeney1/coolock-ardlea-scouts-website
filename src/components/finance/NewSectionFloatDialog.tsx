@@ -31,6 +31,6 @@ export default function NewSectionFloatDialog(props: Props) {
         <TextField label="Opening note (optional)" value={note} onChange={(event) => onNoteChange(event.target.value)} />
       </Stack>
     </DialogContent>
-    <DialogActions><Button onClick={onClose} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={onCreate} disabled={saving || !section || !date || !validOpeningAmount(amount)}>{saving ? "Creating…" : "Create float"}</Button></DialogActions>
+    <DialogActions sx={{ flexWrap: "wrap", "& .MuiButton-root": { minHeight: 44 } }}><Button onClick={onClose} disabled={saving}>Cancel</Button><Button variant="contained" color="success" onClick={onCreate} disabled={saving || !section || !date || !validOpeningAmount(amount)}>{saving ? "Creating…" : "Create float"}</Button></DialogActions>
   </Dialog>;
 }

@@ -111,7 +111,7 @@ export default function SubsSettingsPanel() {
   const currentPolicy = resolveCurrentSubsPolicy(policies);
 
   if (!canManage) return null;
-  return <Paper component="form" ref={policyForm} noValidate onSubmit={(event) => { event.preventDefault(); void savePolicy(); }} variant="outlined" sx={{ p: { xs: 2.5, md: 3 }, mt: 3 }} data-testid="subs-settings-panel">
+  return <Paper component="form" ref={policyForm} noValidate onSubmit={(event) => { event.preventDefault(); void savePolicy(); }} variant="outlined" sx={{ overflowWrap: "anywhere", "& .MuiButton-root": { minHeight: 44 }, p: { xs: 2, md: 3 }, mt: 3 }} data-testid="subs-settings-panel">
     <Typography variant="h5" color="secondary" sx={{ fontWeight: 800 }}>Subs rate policy</Typography>
 
     {message && <Alert severity="success" sx={{ mt: 2 }}>{message}</Alert>}
@@ -121,7 +121,7 @@ export default function SubsSettingsPanel() {
     {drafting && <Button variant="contained" sx={{ mt: 2, ml: 1 }} disabled={saving} onClick={() => void load().catch(() => undefined)}>Cancel new version</Button>}
     <Box component="fieldset" aria-label="Subs rate policy" aria-busy={loading} disabled={loading || saving || !loaded || Boolean(currentPolicy && !drafting)} sx={{ mt: 3, mx: 0, p: 0, border: 0, minWidth: 0 }}>
       <Typography variant="h6" sx={{ fontWeight: 800 }}>Rate policy</Typography>
-      <Typography color="text.secondary" sx={{ my: 2 }}>{currentPolicy && !drafting ? "Saved policy · read-only" : "New immutable policy · draft"}</Typography>
+      <Typography role="status" color="text.secondary" sx={{ my: 2 }}>{currentPolicy && !drafting ? "Saved policy · read-only" : "New immutable policy · draft"}</Typography>
       {!loading && loaded && currentPolicy ? (
         <Alert severity="success" sx={{ mb: 2 }} data-testid="subs-saved-policy-status">
           Saved active policy: {currentPolicy.period}, version {currentPolicy.version}. Record Payment will use this persisted policy.

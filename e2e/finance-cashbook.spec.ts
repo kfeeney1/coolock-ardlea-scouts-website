@@ -129,12 +129,24 @@ test("SW-281 receipt status does not download bodies and corrected receipts surv
   const description = `SW-281 receipt ${crypto.randomUUID()}`;
   await page.getByLabel("Amount (€)").fill("0.01");
   await page.getByLabel("What was the money spent on?").fill(description);
+  await page.locator('input[type="file"]').first().setInputFiles({
+    name: "sw281-receipt.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n%%EOF"),
+  });
+  const uploadUrl = (url: URL) => url.port === "9199" && url.searchParams.has("name");
+  await page.route(uploadUrl, async route => {
+    if (route.request().method() === "POST") {
+      await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "Permission denied" } }) });
+    } else await route.continue();
+  });
   await page.getByRole("button", { name: "Save transaction", exact: true }).click();
   const row = page.locator('[data-testid^="finance-transaction-"]').filter({ has: page.getByText(description, { exact: true }) });
-  await expect(row).toBeVisible();
+  await expect(row.getByText("Transaction saved. Receipt upload failed.")).toBeVisible();
   await expect(row.getByText("No receipt attached", { exact: true })).toBeVisible();
   const rowId = await row.getAttribute("data-testid");
   const persistedRow = page.getByTestId(rowId!);
+  await page.unroute(uploadUrl);
   let downloads = 0;
   let denyDownload = true;
   await page.route(url => url.pathname.includes("/o/") && url.searchParams.get("alt") === "media", async route => {
@@ -142,7 +154,8 @@ test("SW-281 receipt status does not download bodies and corrected receipts surv
     if (denyDownload) await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "Permission denied" } }) });
     else await route.continue();
   });
-  await persistedRow.locator('input[type="file"]').setInputFiles({ name: "sw281-receipt.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
+  await persistedRow.getByRole("button", { name: "Retry upload", exact: true }).click();
+  await expect(row).toHaveCount(1);
   await expect(persistedRow.getByText("Receipt upload complete", { exact: true })).toBeVisible();
   await expect(persistedRow.getByText("Receipt attached", { exact: true })).toBeVisible();
   await expect(persistedRow.getByRole("button", { name: "View receipt", exact: true })).toBeVisible();

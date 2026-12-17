@@ -71,6 +71,7 @@ export default function SectionCashbook() {
   const [category, setCategory] = useState<string>(DEFAULT_FINANCE_CATEGORIES[0]);
   const [description, setDescription] = useState("");
   const [transactionDate, setTransactionDate] = useState(today());
+  const [failedReceiptFiles, setFailedReceiptFiles] = useState<Record<string, File>>({});
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [countedCash, setCountedCash] = useState("");
   const [reconciliationNote, setReconciliationNote] = useState("");
@@ -182,7 +183,8 @@ export default function SectionCashbook() {
       setReceiptRefreshKey((value) => value + 1);
       setSuccess("Money out saved and receipt uploaded successfully.");
     } catch (receiptError) {
-      setError(applicationErrorMessage(receiptError, "Money out was saved, but the receipt did not finish uploading. Attach it from Transaction history below.", "SectionCashbook"));
+      setFailedReceiptFiles((files) => ({ ...files, [transactionId]: selectedReceipt }));
+      setError(applicationErrorMessage(receiptError, "Money out was saved, but the receipt did not finish uploading. Retry the receipt upload from Transaction history.", "SectionCashbook"));
       setReceiptFile(null);
     } finally {
       setUploadingReceipt(false);
@@ -247,7 +249,7 @@ export default function SectionCashbook() {
               {receiptFile ? "Change receipt" : "Attach receipt"}
               <input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" onChange={(event) => { setReceiptFile(event.currentTarget.files?.[0] ?? null); event.currentTarget.value = ""; }} />
             </Button>
-            <Typography variant="caption" color="text.secondary">{receiptFile ? receiptFile.name : "Optional now; a receipt can also be attached later from Transaction history."}</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{receiptFile ? receiptFile.name : "Optional now; a receipt can also be attached later from Transaction history."}</Typography>
           </Stack>}
           <Button variant="contained" color="success" disabled={saving || uploadingReceipt || !section || (isCloseFloat && balanceCents <= 0)} onClick={() => void submit()} sx={{ mt: 2, minHeight: 44 }}>{uploadingReceipt ? "Uploading receipt…" : saving ? "Saving…" : type === "close-float" ? "Close float" : "Save transaction"}</Button>
         </Paper>
@@ -265,6 +267,12 @@ export default function SectionCashbook() {
           loading={loading}
           reversedIds={reversedIds}
           receiptRefreshKey={receiptRefreshKey}
+          failedReceiptFiles={failedReceiptFiles}
+          onReceiptUploaded={(id) => setFailedReceiptFiles((files) => {
+            const remaining = { ...files };
+            delete remaining[id];
+            return remaining;
+          })}
           formatEuro={formatEuro}
           onCorrect={(transaction) => {
             setCorrection(transaction);

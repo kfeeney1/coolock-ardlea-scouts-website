@@ -12,6 +12,8 @@ type Props = {
   loading: boolean;
   reversedIds: Set<string>;
   receiptRefreshKey: number;
+  failedReceiptFiles: Record<string, File>;
+  onReceiptUploaded: (id: string) => void;
   formatEuro: (cents: number) => string;
   onCorrect: (transaction: FinanceTransaction) => void;
 };
@@ -30,6 +32,8 @@ export default function SectionCashbookHistory({
   loading,
   reversedIds,
   receiptRefreshKey,
+  failedReceiptFiles,
+  onReceiptUploaded,
   formatEuro,
   onCorrect,
 }: Props) {
@@ -42,7 +46,44 @@ export default function SectionCashbookHistory({
         const isTransfer = transaction.type === "transfer-in" || transaction.type === "transfer-out";
         const isCorrected = reversedIds.has(transaction.id);
         const isReceiptEligible = transaction.type === "expense" && transaction.category !== FLOAT_CLOSE_CATEGORY;
-        return <Paper key={transaction.id} data-testid={`finance-transaction-${transaction.id}`} variant="outlined" sx={{ p: 2 }}><Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, justifyContent: "space-between", gap: 1.5 }}><Box><Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}><Typography sx={{ fontWeight: 800 }}>{transaction.description}</Typography><Chip size="small" label={transactionLabel(transaction)} variant="outlined" />{isCorrected && <Chip size="small" label="Corrected" color="warning" variant="outlined" />}</Stack><Typography variant="body2" color="text.secondary">{formatSiteDate(transaction.transactionDate)}{transaction.type === "expense" && transaction.category !== FLOAT_CLOSE_CATEGORY ? ` · ${transaction.category}` : ""}</Typography>{isReceiptEligible && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.25 }}>Entered {transaction.createdAt ? formatSiteDateTime(transaction.createdAt) : "timestamp pending"}</Typography>}{transaction.reversalOfTransactionId && <Typography variant="caption" color="text.secondary">Reverses transaction {transaction.reversalOfTransactionId}</Typography>}{isTransfer && transaction.sourceTransactionId && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Historical linked transfer {transaction.sourceTransactionId}</Typography>}{isReceiptEligible && <FinanceReceiptControl transactionId={transaction.id} section={transaction.section} refreshKey={receiptRefreshKey} />}</Box><Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "center" } }}><Typography sx={{ fontWeight: 800 }}>{signed >= 0 ? "+" : "−"}{formatEuro(Math.abs(signed))}</Typography>{!isAdjustment && !isTransfer && !isCorrected && <Button size="small" variant="outlined" color="warning" onClick={() => onCorrect(transaction)}>Correct entry</Button>}</Stack></Box></Paper>;
+        return (
+          <Paper key={transaction.id} data-testid={`finance-transaction-${transaction.id}`} variant="outlined"
+            sx={{ p: 2, minWidth: 0, overflowWrap: "anywhere" }}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ justifyContent: "space-between" }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 800 }}>{transaction.description}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {formatSiteDate(transaction.transactionDate)}{isReceiptEligible ? ` · ${transaction.category}` : ""}
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                <Typography sx={{ fontWeight: 800, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+                  {signed >= 0 ? "+" : "−"}{formatEuro(Math.abs(signed))}
+                </Typography>
+                <Chip size="small" label={transactionLabel(transaction)} variant="outlined" />
+                {isCorrected && <Chip size="small" label="Corrected" color="warning" variant="outlined" />}
+                {!isAdjustment && !isTransfer && !isCorrected && (
+                  <Button size="small" variant="outlined" color="warning" sx={{ minHeight: 44 }}
+                    onClick={() => onCorrect(transaction)}>Correct entry</Button>
+                )}
+              </Stack>
+            </Stack>
+            {isReceiptEligible && <FinanceReceiptControl transactionId={transaction.id} section={transaction.section}
+              refreshKey={receiptRefreshKey} failedInitialUpload={failedReceiptFiles[transaction.id]}
+              onReceiptUploaded={onReceiptUploaded} />}
+            <Stack spacing={0.25} sx={{ mt: 1 }}>
+              {isReceiptEligible && <Typography variant="caption" color="text.secondary">
+                Entered {transaction.createdAt ? formatSiteDateTime(transaction.createdAt) : "timestamp pending"}
+              </Typography>}
+              {transaction.reversalOfTransactionId && <Typography variant="caption" color="text.secondary">
+                Reverses transaction {transaction.reversalOfTransactionId}
+              </Typography>}
+              {isTransfer && transaction.sourceTransactionId && <Typography variant="caption" color="text.secondary">
+                Historical linked transfer {transaction.sourceTransactionId}
+              </Typography>}
+            </Stack>
+          </Paper>
+        );
       })}</Stack>}
     </Paper>
   );
