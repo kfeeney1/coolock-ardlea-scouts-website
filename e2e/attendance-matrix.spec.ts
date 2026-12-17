@@ -8,6 +8,7 @@ import { rolloutSwitch } from "./support/rollout-switches";
 
 test("Superuser rollout persists independently; matrix scroll, filters and rollback preserve summaries and records", async ({ page, isMobile }, testInfo) => {
   test.skip(!password, "Configure canonical E2E credentials.");
+  if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
   const cleanup = await seedAttendanceMatrix();
   const db = scheduleFixtureDb();
   const before = await Promise.all(matrixMeetingIds.map(async id => (await db.doc(`weeklyMeetings/${id}`).get()).data()));
@@ -29,6 +30,7 @@ test("Superuser rollout persists independently; matrix scroll, filters and rollb
     }
     await page.goto("/leader/attendance");
     await page.getByLabel("Search members").fill("SW260");
+    await page.getByRole("button", { name: /^Date filters/ }).click();
     await page.getByTestId("attendance-from-date").fill("01-01-2098");
     await page.getByTestId("attendance-to-date").fill("31-01-2098");
     const table = page.getByRole("table", { name: "Member attendance by meeting" });
@@ -38,14 +40,16 @@ test("Superuser rollout persists independently; matrix scroll, filters and rollb
     await expectAttendancePresentation(page, true);
     // Match no fixture member; shared seeds may contain meetings in any date range.
     await page.getByLabel("Search members").fill("SW260 NO_MATCHING_MEMBER");
-    await expect(page.getByRole("alert").filter({ hasText: "No members or closed meetings match the current filters." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "No members match the current matrix filters." })).toBeVisible();
     await expectAttendancePresentation(page, true);
     await page.getByLabel("Search members").fill("SW260");
     await expect(table.getByRole("row")).toHaveCount(32);
     await expect(table.getByRole("columnheader")).toHaveCount(26);
     await expect(table.getByRole("button")).toHaveCount(0);
     await expect(table.getByRole("checkbox")).toHaveCount(0);
-    for (const state of ["✓ Present", "× Absent", "? Unrecorded", "— Not applicable"]) await expect(table.getByRole("cell", { name: state, exact: true }).first()).toBeVisible();
+    for (const [label, symbol] of [["Present", "✓"], ["Absent", "×"], ["Unrecorded", "?"], ["Not applicable", "—"]]) {
+      await expect(table.getByRole("cell", { name: label, exact: true }).first()).toHaveText(`${symbol} ${label}`);
+    }
     await expect(page.getByTestId("leader-dashboard-header")).toBeVisible();
     await expect(page.getByTestId("meeting-average-rate")).toBeVisible();
     await expect(page.getByTestId("attendance-member-card")).toHaveCount(31);
@@ -84,14 +88,18 @@ test("Superuser rollout persists independently; matrix scroll, filters and rollb
     await page.getByRole("option", { name: "Scouts", exact: true }).click();
     await expect(table.getByRole("rowheader")).toHaveCount(30);
     await expect(table.getByRole("columnheader")).toHaveCount(25);
-    await expect(table.getByRole("cell", { name: "— Not applicable", exact: true })).toHaveCount(0);
+    await expect(table.getByRole("cell", { name: "Not applicable", exact: true })).toHaveCount(0);
     await page.getByTestId("attendance-to-date").fill("01-01-2098");
     await expect(table.getByRole("columnheader")).toHaveCount(2);
     const values = await table.innerText();
+    await page.getByTestId("attendance-from-date").fill("30-01-2099");
+    await page.getByTestId("attendance-to-date").fill("31-01-2099");
+    await expect(page.getByRole("alert").filter({ hasText: "No closed meetings match the current filters." })).toBeVisible();
     await page.reload();
     await page.getByLabel("Search members").fill("SW260");
     await page.getByRole("combobox", { name: "Section", exact: true }).click();
     await page.getByRole("option", { name: "Scouts", exact: true }).click();
+    await page.getByRole("button", { name: /^Date filters/ }).click();
     await page.getByTestId("attendance-from-date").fill("01-01-2098");
     await page.getByTestId("attendance-to-date").fill("01-01-2098");
     await expect(table).toHaveText(values.replace(/\s+/g, " "), { useInnerText: true });
@@ -236,6 +244,10 @@ test("Weekly Meetings opens a matrix-only view before Meeting History and keeps 
     await expect(page.getByTestId("meeting-average-rate")).toHaveCount(0);
     await expect(page.getByTestId("attendance-member-card")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Back to Weekly Meetings", exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page).toHaveURL(/\/leader\/attendance\?view=matrix$/);
+    await expect(page.getByTestId("attendance-matrix-only-view")).toBeVisible();
+    await expect(page.getByLabel("Search members")).toHaveValue("");
     await page.getByRole("link", { name: "Back to Weekly Meetings", exact: true }).click();
     await expect(historyHeading).toBeVisible();
     await expect(link).toBeVisible();

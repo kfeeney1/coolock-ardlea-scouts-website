@@ -42,7 +42,7 @@ export default function AttendanceTrends({ scope }: { scope: { isAdmin: boolean;
   return <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
     <LeaderDashboardHeader />
     <LeaderPageHeader title="Attendance trends" />
-    <Stack spacing={2}>
+    <Stack spacing={2} sx={{ "& .MuiButton-root": { minHeight: 44 } }}>
       <Typography>Scope: {scope.isAdmin ? "All sections" : scope.sections.join(", ")}</Typography>
       <DateRangeFields startDate={from} endDate={to} startLabel="From" endLabel="To" onStartDateChange={setFrom} onEndDateChange={setTo} />
       {loading ? <CircularProgress aria-label="Loading attendance trends" /> : error ? <Alert severity="error">{error}</Alert> :

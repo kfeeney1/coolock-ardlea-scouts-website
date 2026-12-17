@@ -128,6 +128,19 @@ test("administrator can open aggregate attendance but cannot open named attendan
   await page.goto("/leader/attendance?view=trends");
   await expect(page.getByRole("heading", { name: "Attendance trends" })).toBeVisible();
   await expect(page.getByText("Scope: All sections")).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/\/leader\/attendance\?view=trends$/);
+  for (const [label, filename] of [
+    ["Export Attendance Trends", /^attendance-trends-\d{4}-\d{2}-\d{2}\.csv$/],
+    ["Export Event Overview", /^event-overview-\d{4}-\d{2}-\d{2}\.csv$/],
+  ] as const) {
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: label, exact: true }).click();
+    expect((await download).suggestedFilename()).toMatch(filename);
+  }
+  await page.evaluate(() => { window.print = () => document.body.setAttribute("data-print-called", "true"); });
+  await page.getByRole("button", { name: "Print / Save PDF", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-print-called", "true");
 });
 
 test("Reports rollout preserves attendance grants in both switch states", async ({ page, browser, baseURL }, testInfo) => {
