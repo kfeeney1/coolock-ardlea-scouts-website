@@ -1,0 +1,51 @@
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+
+type Draft = { save: () => Promise<boolean>; discard: () => void };
+type Guard = { register: (id: string, draft: Draft) => () => void; request: (action: () => void) => void; hasDrafts: () => boolean };
+const Context = createContext<Guard | null>(null);
+export const useParentConsentDraftGuard = () => useContext(Context);
+
+export default function ParentConsentDraftGuard({ children }: { children: ReactNode }) {
+    const drafts = useRef(new Map<string, Draft>());
+    const pending = useRef<(() => void) | null>(null);
+    const [open, setOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const register = useCallback((id: string, draft: Draft) => {
+        drafts.current.set(id, draft);
+        return () => { if (drafts.current.get(id) === draft) drafts.current.delete(id); };
+    }, []);
+    const request = useCallback((action: () => void) => {
+        if (!drafts.current.size) { action(); return; }
+        if (pending.current) return;
+        pending.current = action;
+        setFailed(false);
+        setOpen(true);
+    }, []);
+    const stay = () => { if (saving) return; pending.current = null; setOpen(false); };
+    const finish = () => { const action = pending.current; pending.current = null; setOpen(false); action?.(); };
+    const discard = () => { for (const draft of drafts.current.values()) draft.discard(); finish(); };
+    const save = async () => {
+        setSaving(true);
+        // Snapshot because successful saves may refresh the registration.
+        for (const draft of [...drafts.current.values()]) {
+            if (!await draft.save()) { setSaving(false); setFailed(true); return; }
+        }
+        setSaving(false); finish();
+    };
+    return <Context.Provider value={{ register, request, hasDrafts: () => drafts.current.size > 0 }}>
+        {children}
+        <Dialog open={open} onClose={stay} aria-labelledby="parent-consent-guard-title">
+            <DialogTitle id="parent-consent-guard-title">Unsaved consent changes</DialogTitle>
+            <DialogContent><Typography>Save your changes before leaving, discard them, or stay to continue editing.</Typography>
+                {failed && <Typography role="alert" color="error">Some changes could not be saved. Stay to review the highlighted fields.</Typography>}
+            </DialogContent>
+            <DialogActions sx={{ flexWrap: "wrap" }}>
+                <Button disabled={saving} onClick={stay} sx={{ minHeight: 44 }}>Stay</Button>
+                <Button disabled={saving} onClick={discard} color="error" sx={{ minHeight: 44 }}>Discard</Button>
+                <Button disabled={saving} onClick={() => void save()} variant="contained" sx={{ minHeight: 44 }}>{saving ? "Saving…" : "Save"}</Button>
+            </DialogActions>
+        </Dialog>
+    </Context.Provider>;
+}

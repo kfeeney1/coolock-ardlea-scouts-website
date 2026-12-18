@@ -275,6 +275,7 @@ export default function SiteSettings() {
                         <AttendanceExperienceSettings experience="eventEditExperience" />
                         <AttendanceExperienceSettings experience="eventRecordExperience" />
                         <AttendanceExperienceSettings experience="parentAccessExperience" />
+                        <AttendanceExperienceSettings experience="parentConsentEditorExperience" />
                         <MaintenanceExperienceSettings />
                         <CalendarExperienceSettings />
                         <LeaderTrainingExperienceSettings />
