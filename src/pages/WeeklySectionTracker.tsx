@@ -13,11 +13,13 @@ import WeeklyMeetingSchedule from "../components/admin/WeeklyMeetingSchedule";
 import { useScheduleExperience } from "../hooks/useScheduleExperience";
 import { useAttendanceExperience } from "../hooks/useAttendanceExperience";
 import { applicationErrorMessage, reportApplicationError } from "../services/applicationErrors.ts";
-import { Alert, Box, Button, Chip, CircularProgress, Container, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Container, Stack } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import LeaderDashboardHeader from "../components/admin/LeaderDashboardHeader";
-import LeaderPageHeader from "../components/admin/LeaderPageHeader";
+import WeeklyMeetingsPageHeader from "../components/admin/WeeklyMeetingsPageHeader";
+import LegacyWeeklyMeetingSchedule from "../components/admin/LegacyWeeklyMeetingSchedule";
+import { useWeeklyMeetingListFocus } from "../hooks/useWeeklyMeetingListFocus";
 import ProgrammeEquipmentDialog from "../components/admin/ProgrammeEquipmentDialog";
 import WeeklyMeetingHistoryPanel from "../components/admin/WeeklyMeetingHistoryPanel";
 import WeeklyMeetingEditorControls from "../components/admin/WeeklyMeetingEditorControls";
@@ -30,7 +32,7 @@ import type { AttendanceInsightMember } from "../services/attendanceInsightsLogi
 import { loadWeeklyAccess, loadWeeklyMeetings, reopenWeeklyMeeting, updatePastWeeklyMeeting, updateWeeklyMeeting } from "../services/weeklyTracker";
 import type { WeeklyAccess, WeeklyLeaderOption, WeeklyMeetingRecord } from "../services/weeklyTracker";
 import { canEditPastWeeklyMeeting, weeklyMeetingEditMode } from "../services/weeklyMeetingPermissions";
-import { displayWeeklyDate, initialWeeklyStep, reconcileOpenWeeklyRoster, sortOpenWeeklyMeetings, totalProgrammeDuration, weeklyMeetingHasChanges } from "../services/weeklyTrackerLogic";
+import { initialWeeklyStep, reconcileOpenWeeklyRoster, totalProgrammeDuration, weeklyMeetingHasChanges } from "../services/weeklyTrackerLogic";
 import { useWeeklyMeetingShare } from "../hooks/useWeeklyMeetingShare";
 import { recordAuditEvent } from "../services/auditLog";
 import { loadEquipmentItems } from "../services/equipment";
@@ -70,6 +72,7 @@ export default function WeeklySectionTracker() {
   const [step,setStep]=useState<Step>("attendance");
   const incident=useMeetingIncidentDraft(meetingId,workflow.redesigned);
   const [loading,setLoading]=useState(true);
+  const listFocus=useWeeklyMeetingListFocus(meetingId,loading||!workflow.ready);
   const [saving,setSaving]=useState(false);
   const [hallDraftDirty,setHallDraftDirty]=useState(false);
   const saveInFlight=useRef<Promise<boolean>|null>(null);
@@ -186,16 +189,12 @@ export default function WeeklySectionTracker() {
   const applyNavigationAction=(action:NavigationAction)=>{const current=selected;if(action==="copy"&&current){navigate(`/leader/weekly/copy/${encodeURIComponent(current.id)}`);return;}setSelected(null);setSavedSelected(null);if(action==="meetings")navigate("/leader/weekly",{replace:true});else if(action==="create")navigate("/leader/weekly/create");};
   const requestNavigationAction=async(action:NavigationAction)=>{if(programmeShare.busy)return;if(hasUnsavedChanges&&selected&&!(await persistWithIncident(selected)))return;applyNavigationAction(action);};
 
-  const openRecords=sortOpenWeeklyMeetings(records.filter(r=>r.status==="open")),history=records.filter(r=>r.status==="closed");
+  const history=records.filter(r=>r.status==="closed");
   const present=selected?.entries.filter(e=>e.attendance==="present").length??0,total=selected?.entries.length??0;
 
-  return <Box data-testid="page-weekly-meetings" sx={{minHeight:"100vh",backgroundColor:"background.default",py:{xs:2,md:5},overflowX:"hidden"}}><Container maxWidth="lg" sx={{px:{xs:1.5,sm:3}}}><LeaderDashboardHeader/><LeaderPageHeader title="Weekly Meetings" description=""/>{error&&<Alert severity="error" sx={{mb:2}}>{error}<Button onClick={()=>void refresh()}>Retry meetings</Button></Alert>}{shareError&&<Alert severity="error" sx={{mb:2}}>{shareError}</Alert>}{success&&<Alert severity="success" sx={{mb:2}}>{success}</Alert>}
-  {loading||!workflow.ready?<Box sx={{minHeight:300,display:"grid",placeItems:"center"}}><CircularProgress aria-label="Loading weekly meetings"/></Box>:!selected?<Stack spacing={2}>
-    {!readOnly&&<Button component={Link} to="/leader/weekly/create" variant="contained" color="success" size="large" sx={{alignSelf:"flex-start"}}>Create Meeting</Button>}
-    {redesignedSchedules ? <WeeklyMeetingSchedule records={records} readOnly={readOnly} canEditAll={!!isAdmin || access.canEditAll} sections={availableSections} /> : <>
-    <Paper variant="outlined" sx={{p:{xs:1.5,sm:2}}}><Typography variant="h5" sx={{fontWeight:800,mb:2}}>Open Meeting</Typography>{!openRecords.length?<Alert severity="info">No meetings are currently open.</Alert>:<Stack spacing={1}>{openRecords.map(r=><Button key={r.id} variant="contained" onClick={()=>{setSelected(r);setSavedSelected(r);setStep(initialWeeklyStep(r.meetingDate));navigate(`?meeting=${r.id}`);}} sx={{justifyContent:"space-between",gap:1,textAlign:"left",minWidth:0}}><span>{displayWeeklyDate(r.meetingDate)} · {r.section}</span><Chip size="small" label="Open"/></Button>)}</Stack>}</Paper>
-    </>}
-    {attendanceMatrixEnabled && attendanceReportScope(adminProfile, "named").allowed && <Button component={Link} to="/leader/attendance?view=matrix" variant="contained" color="primary" data-testid="weekly-attendance-matrix-link" sx={{ alignSelf: "flex-start", minHeight: 44, width: { xs: "100%", sm: "auto" }, whiteSpace: "normal" }}>Attendance Matrix</Button>}
+  return <Box data-testid="page-weekly-meetings" sx={{minHeight:"100vh",backgroundColor:"background.default",py:{xs:2,md:5},overflowX:"hidden"}}><Container ref={listFocus.containerRef} onClickCapture={listFocus.captureOrigin} maxWidth="lg" sx={{px:{xs:1.5,sm:3}}}><LeaderDashboardHeader/><WeeklyMeetingsPageHeader headingRef={listFocus.headingRef} showCreate={!loading&&workflow.ready&&!selected&&!readOnly} showMatrix={!loading&&workflow.ready&&!selected&&attendanceMatrixEnabled&&attendanceReportScope(adminProfile,"named").allowed}/>{error&&<Alert severity="error" sx={{mb:2}}>{error}<Button onClick={()=>void refresh()}>Retry meetings</Button></Alert>}{shareError&&<Alert severity="error" sx={{mb:2}}>{shareError}</Alert>}{success&&<Alert severity="success" sx={{mb:2}}>{success}</Alert>}
+  {loading||!workflow.ready?<Box role="status" aria-label="Loading weekly meetings" sx={{minHeight:300,display:"grid",placeItems:"center"}}><CircularProgress aria-label="Loading weekly meetings"/></Box>:!selected?<Stack spacing={2}>
+    {redesignedSchedules ? <WeeklyMeetingSchedule records={records} readOnly={readOnly} canEditAll={!!isAdmin || access.canEditAll} sections={availableSections} /> : <LegacyWeeklyMeetingSchedule records={records} onOpen={r=>{setSelected(r);setSavedSelected(r);setStep(initialWeeklyStep(r.meetingDate));navigate(`?meeting=${r.id}`);}} />}
     <WeeklyMeetingHistoryPanel records={history} sections={availableSections} canEditPast={canEditPast} readOnly={readOnly} canDeleteFutureClosed={isAdmin} onReopen={(record)=>void reopenMeeting(record)} onRefresh={()=>refresh(access)} />
 
 
