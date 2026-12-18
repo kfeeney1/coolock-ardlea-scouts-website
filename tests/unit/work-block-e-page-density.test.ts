@@ -39,7 +39,10 @@ test("SW-174 shared page header renders no visible title tile and keeps compact 
   assert.doesNotMatch(header, /<Paper/);
   assert.doesNotMatch(header, /description\}/);
   const weekly = await read("src/pages/WeeklySectionTracker.tsx");
-  assert.match(weekly, />Create Meeting<\/Button>/);
+  assert.match(weekly, /<WeeklyMeetingsPageHeader\b/);
+  const weeklyHeader = await read("src/components/admin/WeeklyMeetingsPageHeader.tsx");
+  assert.match(weeklyHeader, />Create Meeting<\/Button>/);
+  assert.match(weeklyHeader, />Attendance Matrix<\/Button>/);
 });
 
 test("SW-146 keeps operational headers compact and retains meaningful safety guidance", async () => {
