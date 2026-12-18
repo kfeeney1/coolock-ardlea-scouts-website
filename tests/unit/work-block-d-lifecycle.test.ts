@@ -17,7 +17,10 @@ test("Block D provides dedicated full-page creation and event editing routes", (
   const event=readFileSync("src/pages/EventRecordPage.tsx","utf8");
   assert.match(app,/leader\/weekly\/create/);
   assert.match(app,/leader\/events\/:eventId\/edit/);
-  assert.match(weekly,/to="\/leader\/weekly\/create"/);
+  const weeklyHeader=readFileSync("src/components/admin/WeeklyMeetingsPageHeader.tsx","utf8");
+  assert.match(weekly,/<WeeklyMeetingsPageHeader\b/);
+  assert.match(weeklyHeader,/to="\/leader\/weekly\/create"/);
+  assert.match(weeklyHeader,/to="\/leader\/attendance\?view=matrix"/);
   assert.match(event,/\/edit/);
 });
 
