@@ -1,7 +1,10 @@
+import AttendanceMemberHistory from "../components/admin/AttendanceMemberHistory";
+import AttendanceMemberResults from "../components/admin/AttendanceMemberResults";
 import AttendanceTrends from "./AttendanceTrends";
 import { attendanceReportScope } from "../security/attendanceReportAccess";
 import AttendanceMatrix from "../components/admin/AttendanceMatrix";
-import { useAttendanceExperience } from "../hooks/useAttendanceExperience";
+import { useExperienceVersion } from "../hooks/useAttendanceExperience";
+import { ExpandMore } from "@mui/icons-material";
 import { Link, useSearchParams } from "react-router-dom";
 import { buildAttendanceMatrix } from "../services/attendanceMatrixLogic";
 import { formatSiteDate } from "../services/siteDateFormat";
@@ -10,7 +13,6 @@ import {
     Alert,
     Box,
     Button,
-    Chip,
     CircularProgress,
     Container,
     FormControl,
@@ -22,14 +24,14 @@ import {
     TextField,
     Typography
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import LeaderDashboardHeader from "../components/admin/LeaderDashboardHeader";
 import DateRangeFields from "../components/DateRangeFields";
 import LeaderPageHeader from "../components/admin/LeaderPageHeader";
 import { useAdminAuth } from "../components/admin/AdminAuthProvider";
 import { buildMemberAttendanceHistory, buildMemberAttendanceInsights } from "../services/attendanceInsightsLogic";
-import type { AttendanceInsightMember, AttendanceHistoryRow } from "../services/attendanceInsightsLogic";
+import type { AttendanceInsightMember } from "../services/attendanceInsightsLogic";
 import { loadAttendanceInsightMembers, loadEventReportRecords } from "../services/reporting";
 import type { EventReportRecord } from "../services/reportingLogic";
 import { buildScoutPeriods, findScoutPeriod } from "../services/scoutPeriods";
@@ -42,32 +44,23 @@ function formatDate(value: string): string {
     return formatSiteDate(value);
 }
 
-function statusLabel(status: AttendanceHistoryRow["status"]): string {
-    if (status === "present" || status === "attending") return "Attended";
-    if (status === "absent" || status === "not-attending") return "Did not attend";
-    return "Unrecorded";
-}
-
-function rateLabel(rate: number | null): string {
-    return rate === null ? "—" : `${rate}%`;
-}
-
 export default function AttendanceInsights() {
     const { adminProfile, user } = useAdminAuth();
     const [params] = useSearchParams();
     const trends = params.get("view") === "trends";
     const scope = useMemo(() => attendanceReportScope(adminProfile, trends ? "aggregate" : "named"), [adminProfile, trends]);
-    if (!scope.allowed) return <Container><LeaderDashboardHeader /><LeaderPageHeader title="Attendance History & Insights" /><Alert severity="error">You do not have access to this report.</Alert></Container>;
+    if (!scope.allowed) return <Container><LeaderDashboardHeader /><LeaderPageHeader title="Attendance History & Insights" visibleTitle /><Alert severity="error">You do not have access to this report.</Alert></Container>;
     const key = JSON.stringify([user?.uid, scope]);
-    return trends ? <AttendanceTrends key={key} scope={scope} /> : <AttendanceReport key={key} scope={scope} />;
+    const matrixOnly = params.get("view") === "matrix";
+    return trends ? <AttendanceTrends key={key} scope={scope} /> : <AttendanceReport key={JSON.stringify([key, matrixOnly])} scope={scope} matrixOnly={matrixOnly} />;
 }
 
-function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReportScope> }) {
+function AttendanceReport({ scope, matrixOnly }: { scope: ReturnType<typeof attendanceReportScope>; matrixOnly: boolean }) {
     const { isAdmin, sections } = scope;
-    const matrixEnabled = useAttendanceExperience();
-    const [searchParams] = useSearchParams();
-    const matrixOnly = searchParams.get("view") === "matrix";
-    const surface = matrixEnabled ? { borderRadius: 3, boxShadow: 1 } : {};
+    const experience = useExperienceVersion();
+    const matrixEnabled = experience === "redesigned";
+    const matrixDisabled = matrixOnly && experience === "existing";
+    const surface = { borderRadius: 3 };
     const [members, setMembers] = useState<AttendanceInsightMember[]>([]);
     const [events, setEvents] = useState<EventReportRecord[]>([]);
     const [meetings, setMeetings] = useState<WeeklyMeetingRecord[]>([]);
@@ -78,17 +71,21 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
     const [periodFilter, setPeriodFilter] = useState("custom");
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
+    const [datesOpen, setDatesOpen] = useState(false);
+    const [fromInputError, setFromInputError] = useState(false);
+    const [toInputError, setToInputError] = useState(false);
+    const [dateFieldsRevision, setDateFieldsRevision] = useState(0);
+    const datePanelId = useId();
+    const restoreMemberFocus = useRef<string | null>(null);
     const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-    const [historyType, setHistoryType] = useState<"meetings" | "events">("meetings");
 
     const dateRange = useMemo(() => ({ from: fromDate || undefined, to: toDate || undefined }), [fromDate, toDate]);
     const scoutPeriods = useMemo(() => buildScoutPeriods(), []);
 
+    const reportEnabled = !matrixOnly || matrixEnabled;
     useEffect(() => {
         let cancelled = false;
-        if (matrixOnly && !matrixEnabled) {
-            return () => { cancelled = true; };
-        }
+        if (!reportEnabled) return;
         void (async () => {
             setLoading(true);
             setError("");
@@ -110,7 +107,7 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
             }
         })();
         return () => { cancelled = true; };
-    }, [scope, sections, isAdmin, matrixEnabled, matrixOnly]);
+    }, [scope, sections, isAdmin, matrixOnly, reportEnabled]);
 
     const insights = useMemo(
         () => buildMemberAttendanceInsights(members, events, meetings, dateRange),
@@ -131,11 +128,10 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
     );
     const selectedMember = members.find((member) => member.id === selectedMemberId) ?? null;
     const selectedHistory = selectedMember ? buildMemberAttendanceHistory(selectedMember, events, meetings, dateRange) : null;
-    const historyRows = selectedHistory?.[historyType] ?? [];
 
-    const averageRate = (kind: "meeting" | "event" | "combined") => {
+    const averageRateLabel = (kind: "meeting" | "event" | "combined") => {
         const rates = visibleInsights.map((item) => item[kind].rate).filter((rate): rate is number => rate !== null);
-        return rates.length > 0 ? Math.round(rates.reduce((sum, rate) => sum + rate, 0) / rates.length) : null;
+        return rates.length > 0 ? `${Math.round(rates.reduce((sum, rate) => sum + rate, 0) / rates.length)}%` : "—";
     };
 
     const scopeLabel = isAdmin
@@ -144,13 +140,19 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
           ? sections.join(", ")
           : "No sections assigned";
 
-    const invalidDateRange = Boolean(fromDate && toDate && fromDate > toDate);
+    const invalidDateRange = fromInputError || toInputError || Boolean(fromDate && toDate && fromDate > toDate);
+    const periodLabel = scoutPeriods.find(period => period.id === periodFilter)?.label;
+    const dateLabel = invalidDateRange ? "Invalid date range"
+        : periodLabel ?? (fromDate && toDate ? `${formatDate(fromDate)} to ${formatDate(toDate)}`
+            : fromDate ? `From ${formatDate(fromDate)}` : toDate ? `To ${formatDate(toDate)}` : "All dates");
+    const showDates = datesOpen || invalidDateRange;
     const hasActiveFilters = Boolean(
         search.trim()
         || sectionFilter !== "all"
         || periodFilter !== "custom"
         || fromDate
         || toDate
+        || invalidDateRange
     );
 
     const applyPeriod = (periodId: string) => {
@@ -158,6 +160,9 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
         if (periodId === "custom") return;
         const period = findScoutPeriod(periodId);
         if (!period) return;
+        setFromInputError(false);
+        setToInputError(false);
+        setDateFieldsRevision(revision => revision + 1);
         setFromDate(period.from);
         setToDate(period.to);
     };
@@ -178,11 +183,14 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
         setPeriodFilter("custom");
         setFromDate("");
         setToDate("");
+        setFromInputError(false);
+        setToInputError(false);
+        setDateFieldsRevision(revision => revision + 1);
     };
 
-    const filterPanel = <Paper variant="outlined" sx={{ ...surface, p: 2.5, mb: matrixOnly ? 0 : 3 }}>
-        <Box sx={{ display: "grid", gridTemplateColumns: matrixEnabled ? { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "minmax(180px, 1.5fr) minmax(140px, 1fr) minmax(170px, 1fr) minmax(340px, 2fr)" } : { xs: "1fr", md: "minmax(240px, 1fr) 200px 210px 175px 175px" }, gap: 2 }}>
-            <TextField label="Search members" value={search} onChange={(event) => setSearch(event.target.value)} slotProps={{ htmlInput: { "data-testid": "attendance-member-search" } }} />
+    const filterPanel = <Paper variant="outlined" sx={{ ...surface, p: { xs: 1.5, sm: 2 }, mb: matrixOnly ? 0 : 2 }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: { xs: 1, sm: 2 } }}>
+            <TextField label="Search members" type="search" placeholder="Member name" value={search} onChange={(event) => setSearch(event.target.value)} slotProps={{ htmlInput: { "data-testid": "attendance-member-search" } }} />
             <FormControl>
                 <InputLabel id="attendance-section-filter-label">Section</InputLabel>
                 <Select
@@ -197,41 +205,62 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
                     {availableSections.map((section) => <MenuItem key={section} value={section}>{section}</MenuItem>)}
                 </Select>
             </FormControl>
-            <FormControl>
-                <InputLabel id="attendance-period-filter-label">Scout period</InputLabel>
-                <Select
-                    id="attendance-period-filter"
-                    labelId="attendance-period-filter-label"
-                    label="Scout period"
-                    value={periodFilter}
-                    onChange={(event) => applyPeriod(event.target.value)}
-                    data-testid="attendance-period-filter"
-                >
-                    <MenuItem value="custom">Custom / all dates</MenuItem>
-                    {scoutPeriods.map((period) => <MenuItem key={period.id} value={period.id}>{period.label}</MenuItem>)}
-                </Select>
-            </FormControl>
-            <Box sx={{ gridColumn: matrixEnabled ? { xs: "1 / -1", lg: "auto" } : "auto", minWidth: 0 }}><DateRangeFields startDate={fromDate} endDate={toDate} startLabel="From" endLabel="To" startTestId="attendance-from-date" endTestId="attendance-to-date" onStartDateChange={updateFromDate} onEndDateChange={updateToDate} /></Box>
+        </Box>
+        <Button
+            variant="contained"
+            color="secondary"
+            startIcon={<ExpandMore sx={{ transform: showDates ? "rotate(180deg)" : undefined }} />}
+            aria-expanded={showDates}
+            aria-disabled={invalidDateRange || undefined}
+            aria-controls={datePanelId}
+            onClick={() => { if (!invalidDateRange) setDatesOpen(!datesOpen); }}
+            sx={{ mt: 1, px: 1, minHeight: 44, maxWidth: "100%", textAlign: "left", justifyContent: "flex-start", overflowWrap: "anywhere" }}
+        >
+            Date filters · {dateLabel}
+        </Button>
+        <Box id={datePanelId} hidden={!showDates} sx={{ mt: 2 }}>
+            <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 2fr)" }, alignItems: "start" }}>
+                <FormControl>
+                    <InputLabel id="attendance-period-filter-label">Scout period</InputLabel>
+                    <Select
+                        id="attendance-period-filter"
+                        labelId="attendance-period-filter-label"
+                        label="Scout period"
+                        value={periodFilter}
+                        onChange={(event) => applyPeriod(event.target.value)}
+                        data-testid="attendance-period-filter"
+                    >
+                        <MenuItem value="custom">Custom / all dates</MenuItem>
+                        {scoutPeriods.map((period) => <MenuItem key={period.id} value={period.id}>{period.label}</MenuItem>)}
+                    </Select>
+                </FormControl>
+                <DateRangeFields key={dateFieldsRevision} startDate={fromDate} endDate={toDate}
+                    startLabel="From" endLabel="To" startTestId="attendance-from-date" endTestId="attendance-to-date"
+                    allowOpenRange onStartDateChange={updateFromDate} onEndDateChange={updateToDate}
+                    onStartInputError={setFromInputError} onEndInputError={setToInputError}
+                    endErrorMessage={fromDate && toDate && fromDate > toDate ? "The From date must be on or before the To date." : ""}
+                />
+            </Box>
         </Box>
         {hasActiveFilters && (
-            <Button sx={{ mt: 2 }} size="small" variant="outlined" onClick={resetFilters} data-testid="attendance-reset-filters">
+            <Button sx={{ mt: 2, ml: { sm: 1 }, minHeight: 44 }} size="small" variant="outlined" onClick={resetFilters} data-testid="attendance-reset-filters">
                 Reset filters
             </Button>
         )}
     </Paper>;
 
     return (
-        <Box sx={{ minHeight: "100vh", backgroundColor: "background.default", py: { xs: 4, md: 6 } }}>
-            <Container maxWidth="xl" sx={{ minWidth: 0 }}>
+        <Box sx={{ minHeight: "100vh", backgroundColor: "background.default", py: { xs: 2, md: 3 } }}>
+            <Container maxWidth="xl" sx={{ minWidth: 0, px: { xs: 2, sm: 3 }, "& .MuiButton-root": { minHeight: 44 }, "& .MuiInputAdornment-root .MuiIconButton-root": { minWidth: 44, minHeight: 44 } }}>
                 <LeaderDashboardHeader />
                 <LeaderPageHeader
                     title={matrixOnly ? "Attendance Matrix" : "Attendance History & Insights"}
-                    description={matrixOnly ? "Compare recorded attendance across members and closed Weekly Meetings." : "Search members, compare weekly meeting and event attendance, and review attendance over a selected Scout period or custom date range."}
+                    visibleTitle
                 />
 
-                {!matrixOnly && <Alert severity="info" sx={{ mb: 3 }}>
-                    Scope: <strong>{scopeLabel}</strong>. Analytics use closed Weekly Meetings and completed events only.
-                </Alert>}
+                {!matrixOnly && <Typography color="text.secondary" sx={{ mb: 2 }}>
+                    Scope: <strong>{scopeLabel}</strong> · Closed Weekly Meetings and completed events
+                </Typography>}
                 {matrixOnly && matrixEnabled && <Alert severity="info" sx={{ mb: 3 }}>
                     Scope: <strong>{scopeLabel}</strong>. The matrix shows closed Weekly Meetings only.
                 </Alert>}
@@ -239,112 +268,47 @@ function AttendanceReport({ scope }: { scope: ReturnType<typeof attendanceReport
                     <Alert severity="warning" sx={{ mb: 3 }}>Your leader account has no sections assigned, so no attendance data can be loaded.</Alert>
                 )}
                 {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-                {invalidDateRange && <Alert severity="warning" sx={{ mb: 3 }}>The From date must be on or before the To date.</Alert>}
 
-                {matrixOnly && !matrixEnabled ? (
+                {matrixDisabled ? (
                     <Stack spacing={2} data-testid="attendance-matrix-disabled">
                         <Alert severity="info">The Attendance Matrix is not enabled. Weekly Meetings and the existing Attendance Insights remain available.</Alert>
                         <Button component={Link} to="/leader/weekly" variant="outlined" sx={{ alignSelf: "flex-start", minHeight: 44 }}>Back to Weekly Meetings</Button>
                     </Stack>
-                ) : loading ? (
-                    <Box sx={{ minHeight: 280, display: "grid", placeItems: "center" }}><CircularProgress color="success" /></Box>
+                ) : loading || !reportEnabled ? (
+                    <Box sx={{ minHeight: 280, display: "grid", placeItems: "center" }}><CircularProgress color="success" aria-label="Loading attendance report" /></Box>
                 ) : matrixOnly ? (
                     <Stack spacing={2} data-testid="attendance-matrix-only-view">
                         <Button component={Link} to="/leader/weekly" variant="outlined" sx={{ alignSelf: "flex-start", minHeight: 44 }}>Back to Weekly Meetings</Button>
                         {filterPanel}
                         {!invalidDateRange && !error && matrix && <AttendanceMatrix matrix={matrix} />}
                     </Stack>
-                ) : selectedMember && selectedHistory ? (
-                    <Stack spacing={2} data-testid="attendance-member-detail">
-                        <Paper variant="outlined" sx={{ ...surface, p: { xs: 2, md: 2.5 } }}>
-                            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
-                                <Box>
-                                    <Typography variant="h4" color="secondary">{selectedMember.displayName}</Typography>
-                                    <Typography color="text.secondary">{selectedMember.section} · Attendance history</Typography>
-                                </Box>
-                                <Button variant="outlined" onClick={() => setSelectedMemberId(null)}>Back to members</Button>
-                            </Stack>
-                        </Paper>
-
-                        <Paper variant="outlined" sx={{ ...surface, p: 2.5 }}>
-                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mb: 2 }}>
-                                <Button aria-pressed={historyType === "meetings"} variant={historyType === "meetings" ? "contained" : "outlined"} onClick={() => setHistoryType("meetings")}>
-                                    Meetings ({selectedHistory.meetings.length})
-                                </Button>
-                                <Button aria-pressed={historyType === "events"} variant={historyType === "events" ? "contained" : "outlined"} onClick={() => setHistoryType("events")}>
-                                    Events ({selectedHistory.events.length})
-                                </Button>
-                            </Stack>
-                            {historyRows.length === 0 ? (
-                                <Alert severity="info">No {historyType} attendance is recorded for this member in the selected date range.</Alert>
-                            ) : (
-                                <Stack spacing={1} data-testid="attendance-history-list">
-                                    {historyRows.map((row) => (
-                                        <Paper key={`${historyType}-${row.id}`} variant="outlined" sx={{ ...surface, p: 2 }}>
-                                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
-                                                <Box>
-                                                    <Typography sx={{ fontWeight: 800 }}>{row.title}</Typography>
-                                                    <Typography color="text.secondary">{formatDate(row.date)}</Typography>
-                                                </Box>
-                                                <Chip
-                                                    label={statusLabel(row.status)}
-                                                    color={row.status === "present" || row.status === "attending" ? "success" : row.status === "unrecorded" ? "default" : "warning"}
-                                                    variant="outlined"
-                                                />
-                                            </Stack>
-                                        </Paper>
-                                    ))}
-                                </Stack>
-                            )}
-                        </Paper>
-                    </Stack>
+                ) : error ? null : selectedMember && selectedHistory ? (
+                    <AttendanceMemberHistory member={selectedMember} history={selectedHistory} onBack={() => {
+                        restoreMemberFocus.current = selectedMember.id;
+                        setSelectedMemberId(null);
+                    }} />
                 ) : (
                     <>
                         {filterPanel}
 
-                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2, mb: 3 }}>
+                        {!invalidDateRange && <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: { xs: 1, sm: 2 }, mb: 3, "& > .MuiPaper-root": { p: { xs: 1.5, sm: 2.5 }, overflowWrap: "anywhere" } }}>
                             <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} role="status" aria-live="polite" data-testid="attendance-result-count">
                                 <Typography variant="h4" color="secondary">{visibleInsights.length}</Typography>
                                 <Typography color="text.secondary">Matching active members</Typography>
                             </Paper>
-                            <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="meeting-average-rate"><Typography variant="h4" color="secondary">{rateLabel(averageRate("meeting"))}</Typography><Typography color="text.secondary">Average meeting attendance</Typography></Paper>
-                            <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="event-average-rate"><Typography variant="h4" color="secondary">{rateLabel(averageRate("event"))}</Typography><Typography color="text.secondary">Average event attendance</Typography></Paper>
-                            <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="combined-average-rate"><Typography variant="h4" color="secondary">{rateLabel(averageRate("combined"))}</Typography><Typography color="text.secondary">Average combined attendance</Typography></Paper>
-                        </Box>
+                            <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="meeting-average-rate"><Typography variant="h4" color="secondary">{averageRateLabel("meeting")}</Typography><Typography color="text.secondary">Average meeting attendance</Typography></Paper>
+                            <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="event-average-rate"><Typography variant="h4" color="secondary">{averageRateLabel("event")}</Typography><Typography color="text.secondary">Average event attendance</Typography></Paper>
+                            <Paper variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="combined-average-rate"><Typography variant="h4" color="secondary">{averageRateLabel("combined")}</Typography><Typography color="text.secondary">Average combined attendance</Typography></Paper>
+                        </Box>}
 
-                        {matrix && !invalidDateRange && !error && <AttendanceMatrix matrix={matrix} />}
+                        {matrix && !invalidDateRange && <AttendanceMatrix matrix={matrix} />}
 
                         {invalidDateRange ? null : visibleInsights.length === 0 ? (
                             <Alert severity="info">No active members match the current search, section and date filters.</Alert>
                         ) : (
-                            <Box sx={{ display: "grid", gap: 2 }}>
-                                {visibleInsights.map((item) => (
-                                    <Paper key={item.memberId} variant="outlined" sx={{ ...surface, p: 2.5 }} data-testid="attendance-member-card">
-                                        <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, justifyContent: "space-between", gap: 2 }}>
-                                            <Box>
-                                                <Typography variant="h5" color="secondary">{item.displayName}</Typography>
-                                                <Typography color="text.secondary">{item.section}</Typography>
-                                                <Typography variant="body2" sx={{ mt: 1 }}>
-                                                    Last recorded attendance: {formatDate(item.lastRecordedDate)}
-                                                    {item.lastRecordedSource ? ` · ${item.lastRecordedSource === "meeting" ? "Weekly Meeting" : "Event"}` : ""}
-                                                    {item.lastAttendanceStatus !== "unrecorded" ? ` · ${item.lastAttendanceStatus === "attended" ? "Attended" : "Did not attend"}` : ""}
-                                                </Typography>
-                                            </Box>
-                                            <Stack spacing={1} sx={{ alignItems: { md: "flex-end" } }}>
-                                                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", justifyContent: { md: "flex-end" } }}>
-                                                    <Chip label={`Meetings ${rateLabel(item.meeting.rate)}`} color={item.meeting.rate !== null && item.meeting.rate < 60 ? "warning" : "default"} variant="outlined" />
-                                                    <Chip label={`Events ${rateLabel(item.event.rate)}`} color={item.event.rate !== null && item.event.rate < 60 ? "warning" : "default"} variant="outlined" />
-                                                    <Chip label={`Combined ${rateLabel(item.combined.rate)}`} color={item.combined.rate !== null && item.combined.rate < 60 ? "warning" : "success"} variant="outlined" />
-                                                    <Chip label={`${item.combined.recorded} recorded · ${item.combined.unrecorded} unrecorded`} variant="outlined" />
-                                                </Stack>
-                                                <Button variant="outlined" onClick={() => { setSelectedMemberId(item.memberId); setHistoryType("meetings"); }}>
-                                                    View attendance
-                                                </Button>
-                                            </Stack>
-                                        </Box>
-                                    </Paper>
-                                ))}
-                            </Box>
+                            <AttendanceMemberResults insights={visibleInsights} restoreMemberFocus={restoreMemberFocus}
+                                onOpenMember={setSelectedMemberId}
+                            />
                         )}
                     </>
                 )}

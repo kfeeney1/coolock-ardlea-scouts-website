@@ -156,7 +156,7 @@ test.describe("stable TEST environment smoke", () => {
           visit,
           matrixHeadingVisible: await page.getByRole("heading", { name: "Attendance matrix", exact: true }).isVisible(),
           matrixTableVisible: await matrix.isVisible(),
-          matrixEmptyVisible: await page.getByRole("alert").filter({ hasText: "No members or closed meetings match the current filters." }).isVisible(),
+          matrixEmptyVisible: await page.getByRole("alert").filter({ hasText: /^No (?:members match the current matrix filters|closed meetings match the current filters)\.$/ }).isVisible(),
           loadErrorVisible: await page.getByRole("alert").filter({ hasText: /Unable to load attendance|permission denied/i }).isVisible()
         });
         throw error;

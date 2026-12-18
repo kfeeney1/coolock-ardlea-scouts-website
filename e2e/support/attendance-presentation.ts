@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 export async function expectAttendancePresentation(page: Page, enabled: boolean) {
   const surface = page.getByRole("region", { name: "Attendance matrix", exact: true });
   const table = page.getByRole("table", { name: "Member attendance by meeting", exact: true });
-  const empty = surface.getByRole("alert").filter({ hasText: /^No members or closed meetings match the current filters\.$/ });
+  const empty = surface.getByRole("alert").filter({ hasText: /^No (?:members match the current matrix filters|closed meetings match the current filters)\.$/ });
   await expect(page.getByRole("alert").filter({ hasText: /Unable to load attendance|permission denied/i })).toHaveCount(0);
   if (!enabled) {
     await expect(surface).toHaveCount(0);

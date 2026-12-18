@@ -47,8 +47,22 @@ test("ordinary leader can compare attendance sources, preserve filters through h
   await expect(cards.first()).toContainText("Combined");
   await expect(page.getByTestId("attendance-result-count")).toContainText("1");
 
-  await page.getByTestId("attendance-from-date").fill("15-01-2099");
-  await page.getByTestId("attendance-to-date").fill("15-01-2099");
+  const dates = page.getByRole("button", { name: /^Date filters/ });
+  const from = page.getByTestId("attendance-from-date");
+  const to = page.getByTestId("attendance-to-date");
+  await expect(dates).toHaveAttribute("aria-expanded", "false");
+  await expect(from).toBeHidden();
+  await dates.click();
+  await from.fill("16-01-2099");
+  await to.fill("15-01-2099");
+  await expect(dates).toHaveText(/Invalid date range/);
+  await expect(dates).toHaveAttribute("aria-expanded", "true");
+  await expect(to).toHaveAccessibleDescription("The From date must be on or before the To date.");
+  await expect(from).toHaveValue("16-01-2099");
+  await expect(to).toHaveValue("15-01-2099");
+  await expect(cards).toHaveCount(0);
+  await from.fill("15-01-2099");
+  await expect(dates).toHaveText(/15-01-2099 to 15-01-2099/);
   await expect(cards).toHaveCount(1);
   await cards.first().getByRole("button", { name: "View attendance" }).click();
 
@@ -62,6 +76,7 @@ test("ordinary leader can compare attendance sources, preserve filters through h
   await expect(detail.getByRole("button", { name: /Events \(/ })).toHaveAttribute("aria-pressed", "true");
   await expect(detail.getByRole("alert")).toContainText("No events attendance is recorded for this member in the selected date range.");
   await detail.getByRole("button", { name: "Back to members" }).click();
+  await expect(cards.first().getByRole("button", { name: "View attendance" })).toBeFocused();
   await expect(search).toHaveValue(seededMember);
   await expect(page.getByRole("combobox", { name: "Section" })).toContainText("Scouts");
   await expect(page.getByTestId("attendance-from-date")).toHaveValue("15-01-2099");
