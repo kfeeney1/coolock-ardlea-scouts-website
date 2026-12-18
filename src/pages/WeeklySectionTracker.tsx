@@ -66,12 +66,14 @@ export default function WeeklySectionTracker() {
   const [equipmentLoans,setEquipmentLoans]=useState<EquipmentLoan[]>([]);
   const [equipmentOpen,setEquipmentOpen]=useState(false);
   const [selectedRecord,setSelected]=useState<WeeklyMeetingRecord|null>(null);
-  // Expose only the meeting named by the committed route.
+  // Match the committed route.
   const selected=selectedRecord?.id===meetingId?selectedRecord:null;
   const [savedSelected,setSavedSelected]=useState<WeeklyMeetingRecord|null>(null);
   const [step,setStep]=useState<Step>("attendance");
   const incident=useMeetingIncidentDraft(meetingId,workflow.redesigned);
-  const [loading,setLoading]=useState(true);
+  const [pending,setLoading]=useState(true);
+  const loadedId=useRef<string|null>(null);
+  const loading=pending||loadedId.current!==meetingId;
   const listFocus=useWeeklyMeetingListFocus(meetingId,loading||!workflow.ready);
   const [saving,setSaving]=useState(false);
   const [hallDraftDirty,setHallDraftDirty]=useState(false);
@@ -82,7 +84,6 @@ export default function WeeklySectionTracker() {
   const [success,setSuccess]=useState("");
   const editorTopRef=useRef<HTMLDivElement|null>(null);
   const { entries: leaderAttendance, setEntries: setLeaderAttendance, loading: leaderAttendanceLoading, hasChanges: leaderAttendanceChanged, save: saveActivityLeaderAttendance }=useWeeklyLeaderAttendance(selected?.id??"",selected?.section??"",leaders,setError);
-
   const readOnly=!isAdmin&&access.readOnly;
   const availableSections=useMemo(()=>adminProfile?effectiveOperationalSections(adminProfile.role,adminProfile.sections,adminProfile.appointments):[],[adminProfile]);
   const canEditPast=canEditPastWeeklyMeeting(access.scoutingRole,!!isAdmin);
@@ -94,7 +95,6 @@ export default function WeeklySectionTracker() {
   const {url:whatsappUrl,loading:shareLoading,error:shareError}=useWeeklyMeetingShare(workflow.redesigned?null:selected);
   const hasUnsavedChanges=weeklyMeetingHasChanges(selected,savedSelected)||leaderAttendanceChanged||incident.dirty;
   const adventureBadgeworkHref=meetingBadgeworkHref(selected,workflow.redesigned);
-
   const EditorControls=workflow.redesigned?MeetingWorkflowControls:WeeklyMeetingEditorControls;
 
   const refresh=async(known?:WeeklyAccess,reportFailure=false)=>{
@@ -117,12 +117,11 @@ export default function WeeklySectionTracker() {
       if(requested){setSelected(requested);setSavedSelected(requested);if(!(workflow.redesigned&&selected?.id===requested.id))setStep(workflow.redesigned?(initialMeetingStage(requested.status,requested.meetingDate,undefined,searchParams.get("stage"))):requested.status==="closed"?"attendance":initialWeeklyStep(requested.meetingDate));}
       else if(meetingId){setSelected(null);setSavedSelected(null);setError("This meeting could not be found or is outside your permitted sections.");}
     } catch(e){if(sequence===refreshSequence.current)setError(applicationErrorMessage(e, "Unable to load weekly meetings for your permitted scope.", "WeeklySectionTracker"));if(reportFailure)throw e;}
-    finally{if(sequence===refreshSequence.current)setLoading(false);}
+    finally{if(sequence===refreshSequence.current&&meetingIdRef.current===meetingId){loadedId.current=meetingId;setLoading(false);}}
   };
   useEffect(()=>{if(workflow.ready)void refresh();},[availableSections,isAdmin,meetingId,workflow.ready]);
   useEffect(()=>{if(!meetingId){setSelected(null);setSavedSelected(null);}},[meetingId]);
   useEffect(()=>{if(!selected||selected.status!=="open")return;const reconciled=reconcileOpenWeeklyRoster(selected.entries,members,selected.section);if(JSON.stringify(reconciled)!==JSON.stringify(selected.entries))setSelected({...selected,entries:reconciled});},[members,selected?.id,selected?.status,selected?.section]);
-
   const auditWeeklyMeeting=async(record:WeeklyMeetingRecord,action:string,description:string)=>recordAuditEvent({category:"system",action,targetId:record.id,targetLabel:`${record.section} Weekly Meeting · ${record.meetingDate}`,description,section:record.section});
   const reopenMeeting=async(record:WeeklyMeetingRecord)=>{
     if(reopenInFlight.current)return;
@@ -188,7 +187,6 @@ export default function WeeklySectionTracker() {
 
   const applyNavigationAction=(action:NavigationAction)=>{const current=selected;if(action==="copy"&&current){navigate(`/leader/weekly/copy/${encodeURIComponent(current.id)}`);return;}setSelected(null);setSavedSelected(null);if(action==="meetings")navigate("/leader/weekly",{replace:true});else if(action==="create")navigate("/leader/weekly/create");};
   const requestNavigationAction=async(action:NavigationAction)=>{if(programmeShare.busy)return;if(hasUnsavedChanges&&selected&&!(await persistWithIncident(selected)))return;applyNavigationAction(action);};
-
   const history=records.filter(r=>r.status==="closed");
   const present=selected?.entries.filter(e=>e.attendance==="present").length??0,total=selected?.entries.length??0;
 
@@ -196,8 +194,6 @@ export default function WeeklySectionTracker() {
   {loading||!workflow.ready?<Box role="status" aria-label="Loading weekly meetings" sx={{minHeight:300,display:"grid",placeItems:"center"}}><CircularProgress aria-label="Loading weekly meetings"/></Box>:!selected?<Stack spacing={2}>
     {redesignedSchedules ? <WeeklyMeetingSchedule records={records} readOnly={readOnly} canEditAll={!!isAdmin || access.canEditAll} sections={availableSections} /> : <LegacyWeeklyMeetingSchedule records={records} onOpen={r=>{setSelected(r);setSavedSelected(r);setStep(initialWeeklyStep(r.meetingDate));navigate(`?meeting=${r.id}`);}} />}
     <WeeklyMeetingHistoryPanel records={history} sections={availableSections} canEditPast={canEditPast} readOnly={readOnly} canDeleteFutureClosed={isAdmin} onReopen={(record)=>void reopenMeeting(record)} onRefresh={()=>refresh(access)} />
-
-
   </Stack>:<Stack spacing={2} sx={{minWidth:0,pb:{xs:"calc(104px + env(safe-area-inset-bottom))",sm:"calc(64px + env(safe-area-inset-bottom))"}}}>
     {workflow.changed&&<Alert severity="info">The meeting workflow setting changed. This editor keeps its current layout and edits. The new layout applies after leaving this meeting.</Alert>}
     <EditorControls onShare={()=>void programmeShare.start()} saving={saving||programmeShare.busy||hallDraftDirty} dirty={hasUnsavedChanges} error={error} selected={selected} step={step} setStep={setStep} programmeDuration={programmeDuration} present={present} total={total} operationalReadOnly={operationalReadOnly} planningReadOnly={planningReadOnly} readOnly={readOnly} shareLoading={shareLoading} shareError={shareError??""} whatsappUrl={whatsappUrl} editorTopRef={editorTopRef} requestNavigationAction={requestNavigationAction} setEquipmentOpen={setEquipmentOpen}/>
