@@ -115,6 +115,28 @@ test("section leader completes lifecycle with flexible planner rows, summary and
   test.setTimeout(120_000);
   desktopOnly(testInfo); test.skip(!password || !sectionLeaderEmail, "Configure canonical E2E section leader credentials.");
   await login(page, sectionLeaderEmail);
+  await page.goto("/leader/weekly");
+  const heading = page.getByRole("heading", { name: "Weekly Meetings", exact: true });
+  const actions = page.getByRole("group", { name: "Page actions" });
+  const create = actions.getByRole("link", { name: "Create Meeting" });
+  await expect(heading).toBeVisible();
+  await expect(page.getByText("Plan a meeting, continue a session, or revisit past meetings.")).toBeVisible();
+  await expect(create).toHaveAttribute("href", "/leader/weekly/create");
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+  const viewport = page.viewportSize()!;
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const title = (await heading.boundingBox())!;
+    const toolbar = (await actions.boundingBox())!;
+    const target = (await create.boundingBox())!;
+    expect(target.height).toBeGreaterThanOrEqual(44);
+    expect(target.x).toBeGreaterThanOrEqual(0);
+    expect(target.x + target.width).toBeLessThanOrEqual(width);
+    if (width === 1280) expect(toolbar.x).toBeGreaterThan(title.x);
+    else expect(toolbar.y).toBeGreaterThanOrEqual(title.y + title.height);
+    await testInfo.attach(`weekly-meetings-${width}px`, { body: await page.screenshot(), contentType: "image/png" });
+  }
+  await page.setViewportSize(viewport);
   const partialMeeting = await createIsolatedLifecycleMeeting(page);
   const lifecycle = await createIsolatedLifecycleMeeting(page);
   expect(lifecycle.date).not.toBe(partialMeeting.date);
@@ -130,6 +152,7 @@ test("section leader completes lifecycle with flexible planner rows, summary and
   const uniformCheckbox = page.getByRole("checkbox", { name: `Uniform · ${scoutMemberName}`, exact: true });
   await uniformCheckbox.check();
   await page.getByRole("button", { name: "Back to Weekly Meetings", exact: true }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`${lifecycle.label} · Scouts`) })).toBeFocused();
   await page.getByRole("button", { name: new RegExp(`${lifecycle.label} · Scouts`) }).click();
   await page.getByRole("button", { name: "Attendance", exact: true }).click();
   await expect(uniformCheckbox).toBeChecked();
