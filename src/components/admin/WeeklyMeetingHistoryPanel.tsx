@@ -135,8 +135,8 @@ export default function WeeklyMeetingHistoryPanel({ records, sections, canEditPa
                 "& .MuiButton-root": { minWidth: 0, minHeight: 44, px: 1, whiteSpace: "normal", lineHeight: 1.4,
                   "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 } }
               }}>
-                <Button fullWidth variant="outlined" component={Link} to={`/leader/weekly?meeting=${encodeURIComponent(record.id)}`}>{canEditPast && !readOnly ? "View / Edit" : "View"}</Button>
-                {!readOnly && <Button fullWidth variant="outlined" onClick={() => setReopenTarget(record)}>Reopen Meeting</Button>}{!readOnly && <Button fullWidth variant="outlined" component={Link} to={`/leader/weekly/copy/${encodeURIComponent(record.id)}`}>Copy Meeting</Button>}
+                <Button data-weekly-meeting-origin={`history:${record.id}`} fullWidth variant="outlined" component={Link} to={`/leader/weekly?meeting=${encodeURIComponent(record.id)}`}>{canEditPast && !readOnly ? "View / Edit" : "View"}</Button>
+                {!readOnly && <Button data-weekly-meeting-origin={`reopen:${record.id}`} fullWidth variant="outlined" onClick={() => setReopenTarget(record)}>Reopen Meeting</Button>}{!readOnly && <Button fullWidth variant="outlined" component={Link} to={`/leader/weekly/copy/${encodeURIComponent(record.id)}`}>Copy Meeting</Button>}
               </Box>
             </Stack>
           </Paper>;
