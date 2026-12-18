@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { assertWeeklyMeetingsResponsiveLayout, displayMeetingDate, expectSectionLeaderHistoryRestrictions } from "./support/weekly-meetings-layout-helpers";
 
 const password = process.env.E2E_TEST_USER_PASSWORD;
 const leaderEmail = process.env.E2E_LEADER_EMAIL;
@@ -9,10 +10,6 @@ const scoutSectionLeader = "Scouts Section Leader · Section Leader";
 
 type LifecycleMeeting = { date: string; label: string };
 
-function displayMeetingDate(date: string) {
-  const [year, month, day] = date.split("-").map(Number);
-  return `${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}-${year}`;
-}
 
 function addDays(date: string, days: number) {
   const [year, month, day] = date.split("-").map(Number);
@@ -67,23 +64,6 @@ async function normalizePlanner(page: Page) {
 const firstActivityLeader = (page: Page) => page.getByTestId("activity-plan-row").first().getByRole("checkbox", { name: scoutSectionLeader, exact: true });
 const firstBadgeworkLeader = (page: Page) => page.getByTestId("badgework-plan-row").first().getByRole("checkbox", { name: scoutSectionLeader, exact: true });
 
-async function expectSectionLeaderHistoryRestrictions(page: Page) {
-  await expect(page.getByTestId("past-meeting-edit-notice")).toContainText("only attendance, injuries / medical issues and additional notes can be changed");
-  await page.getByRole("button", { name: "Attendance", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Mark all present", exact: true })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: `Attendance · ${scoutMemberName}`, exact: true })).toBeEnabled();
-  await page.getByRole("button", { name: "Programme", exact: true }).click();
-  await expect(page.getByLabel("Theme")).toBeDisabled();
-  await expect(page.getByLabel("Location")).toBeDisabled();
-  await page.getByRole("button", { name: "Completed Badgework", exact: true }).click();
-  const completedBadgework = page.getByLabel(`Badges · ${scoutMemberName}`);
-  await expect(completedBadgework).toBeVisible();
-  await expect(completedBadgework).toBeDisabled();
-  await page.getByRole("button", { name: "Notes", exact: true }).click();
-  await expect(page.getByLabel("Additional meeting notes")).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Save Meeting", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reopen Meeting", exact: true })).toHaveCount(0);
-}
 
 test("weekly meetings reject unauthenticated users", async ({ page }) => { await page.goto("/leader/weekly"); await expect(page).toHaveURL(/\/leader\/login$/); });
 
@@ -115,28 +95,7 @@ test("section leader completes lifecycle with flexible planner rows, summary and
   test.setTimeout(120_000);
   desktopOnly(testInfo); test.skip(!password || !sectionLeaderEmail, "Configure canonical E2E section leader credentials.");
   await login(page, sectionLeaderEmail);
-  await page.goto("/leader/weekly");
-  const heading = page.getByRole("heading", { name: "Weekly Meetings", exact: true });
-  const actions = page.getByRole("group", { name: "Page actions" });
-  const create = actions.getByRole("link", { name: "Create Meeting" });
-  await expect(heading).toBeVisible();
-  await expect(page.getByText("Plan a meeting, continue a session, or revisit past meetings.")).toBeVisible();
-  await expect(create).toHaveAttribute("href", "/leader/weekly/create");
-  await expect(page.getByRole("progressbar")).toHaveCount(0);
-  const viewport = page.viewportSize()!;
-  for (const width of [1280, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
-    const title = (await heading.boundingBox())!;
-    const toolbar = (await actions.boundingBox())!;
-    const target = (await create.boundingBox())!;
-    expect(target.height).toBeGreaterThanOrEqual(44);
-    expect(target.x).toBeGreaterThanOrEqual(0);
-    expect(target.x + target.width).toBeLessThanOrEqual(width);
-    if (width === 1280) expect(toolbar.x).toBeGreaterThan(title.x);
-    else expect(toolbar.y).toBeGreaterThanOrEqual(title.y + title.height);
-    await testInfo.attach(`weekly-meetings-${width}px`, { body: await page.screenshot(), contentType: "image/png" });
-  }
-  await page.setViewportSize(viewport);
+  await assertWeeklyMeetingsResponsiveLayout(page, testInfo);
   const partialMeeting = await createIsolatedLifecycleMeeting(page);
   const lifecycle = await createIsolatedLifecycleMeeting(page);
   expect(lifecycle.date).not.toBe(partialMeeting.date);
@@ -220,7 +179,7 @@ test("section leader completes lifecycle with flexible planner rows, summary and
   await page.getByRole("button", { name: "Edit Meeting", exact: true }).click(); await page.getByRole("textbox", { name: /^Meeting date/ }).fill(editedDate); await page.getByRole("button", { name: "Save Meeting", exact: true }).click(); await page.reload(); await page.getByRole("button", { name: "Programme", exact: true }).click(); await expect(page.getByRole("textbox", { name: /^Meeting date/ })).toHaveValue(editedDate.split("-").reverse().join("-")); await page.getByRole("textbox", { name: /^Meeting date/ }).fill(lifecycle.date); await page.getByRole("button", { name: "Save Meeting", exact: true }).click();
   phases.push("meeting edit");
 
-  await page.getByRole("button", { name: "Close Meeting", exact: true }).click(); await expect(page).toHaveURL((url) => url.pathname === "/leader/weekly"); const historyCard = page.getByTestId(/meeting-history-/).filter({ hasText: `${lifecycle.label} · Scouts` }); await expect(historyCard).toContainText("3 activities · 2 badgework"); phases.push("close/history"); await historyCard.getByRole("link", { name: "View / Edit", exact: true }).click(); await expectSectionLeaderHistoryRestrictions(page);
+  await page.getByRole("button", { name: "Close Meeting", exact: true }).click(); await expect(page).toHaveURL((url) => url.pathname === "/leader/weekly"); const historyCard = page.getByTestId(/meeting-history-/).filter({ hasText: `${lifecycle.label} · Scouts` }); await expect(historyCard).toContainText("3 activities · 2 badgework"); phases.push("close/history"); await historyCard.getByRole("link", { name: "View / Edit", exact: true }).click(); await expectSectionLeaderHistoryRestrictions(page, scoutMemberName);
 
   await page.getByRole("button", { name: "Back to Weekly Meetings", exact: true }).click(); const closedCard = page.getByTestId(/meeting-history-/).filter({ hasText: `${lifecycle.label} · Scouts` }); const copyDate = (await findUnusedMeetingDate(page, addDays(lifecycle.date, 7))).date; await closedCard.getByRole("link", { name: "Copy Meeting", exact: true }).click(); await expect(page.getByTestId("weekly-meeting-copy-page")).toBeVisible(); await page.getByRole("textbox", { name: /^Choose date/ }).fill(copyDate); await page.getByRole("button", { name: "Create Copy", exact: true }).click(); await expect(page.getByText(/Meeting copied\. Planner rows and planned equipment were retained/)).toBeVisible(); await page.getByRole("link", { name: "Open copied meeting", exact: true }).click(); await expect(page.getByTestId("weekly-meeting-editor-top")).toBeVisible(); phases.push("copy");
   await page.getByRole("button", { name: "Attendance", exact: true }).click(); await expect(page.getByText(/Present/).first()).toBeVisible();
