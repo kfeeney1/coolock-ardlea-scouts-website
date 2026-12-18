@@ -63,16 +63,18 @@ test("SW-325 attendance and uniform checklist keeps one compact row and applies 
   // The confirmation follows data writes; audit/refresh still keep Save disabled.
   // Wait for the user-visible completion before testing a fresh document load.
   await expect(saveMeeting).toBeEnabled();
+  // Mark the current document so the restored-state assertions cannot pass
+  // against the still-mounted editor while a reload is pending.
+  await page.locator("html").evaluate(root => root.setAttribute("data-before-attendance-reload", ""));
   const navigationPrompts: string[] = [];
   const recordPrompt = async (dialog: import("@playwright/test").Dialog) => {
     navigationPrompts.push(dialog.type());
-    // Complete the navigation so an unexpected prompt fails the assertion below
-    // immediately instead of silently cancelling reload until the test expires.
     await dialog.accept();
   };
   page.on("dialog", recordPrompt);
   try {
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.reload({ waitUntil: "commit" });
+    await expect(page.locator("html[data-before-attendance-reload]")).toHaveCount(0);
     expect(navigationPrompts, "A completed save must reload without a native prompt").toEqual([]);
   } finally { page.off("dialog", recordPrompt); }
   await expect(page).toHaveURL(meetingUrl);
