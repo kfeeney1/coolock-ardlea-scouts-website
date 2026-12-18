@@ -152,7 +152,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
           };
 
           return (
-            <Paper key={member.id} variant="outlined" sx={{ overflow: "hidden" }} data-testid={`parent-consent-tile-${member.id}`}>
+            <Paper key={member.id} variant="outlined" sx={{ overflow: experience === "redesigned" ? "visible" : "hidden", minWidth: 0 }} data-testid={`parent-consent-tile-${member.id}`}>
               <Box
                 role="button"
                 tabIndex={0}
@@ -190,7 +190,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                 </Typography>
               </Box>
               <Collapse in={open} unmountOnExit>
-                <Stack spacing={2} sx={{ px: 2.5, pb: 2.5 }}>
+                <Stack spacing={2} sx={{ px: experience === "redesigned" ? { xs: 1, sm: 2.5 } : 2.5, pb: 2.5, minWidth: 0 }}>
                   {memberRecords.map((record) => (
                     <Box key={record.id}>
                       <Alert severity={record.updatedByParent ? "success" : "info"} sx={{ mb: 1.5 }}>

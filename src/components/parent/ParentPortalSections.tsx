@@ -1,7 +1,7 @@
 import { Alert, Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
 import { Link, useNavigate } from "react-router-dom";
 import { useMemo, useRef } from "react";
-import ParentConsentDraftGuard, { useParentConsentDraftGuard } from "./ParentConsentDraftGuard";
+import { useParentConsentDraftGuard } from "./ParentConsentDraftGuard";
 import ParentAdventureSkillsSection from "./ParentAdventureSkillsSection";
 import ParentConsentSection from "./ParentConsentSection";
 import ParentEventConsentSection from "./ParentEventConsentSection";
@@ -22,11 +22,7 @@ type Props = {
   onConsentSaved: () => void;
 };
 
-export default function ParentPortalSections(props: Props) {
-  return <ParentConsentDraftGuard><ParentPortalSectionsContent {...props} /></ParentConsentDraftGuard>;
-}
-
-function ParentPortalSectionsContent({
+export default function ParentPortalSections({
   linkedChildren,
   selectedChild,
   pendingChildId,
