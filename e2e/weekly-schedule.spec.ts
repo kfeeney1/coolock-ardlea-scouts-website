@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { loginAsLeader } from "./support/authentication-helpers";
 import { clearScheduleMeetings, scheduleFixtureDb, seedScheduleMeetings } from "./support/schedule-fixtures";
+import { assertWeeklyMeetingsResponsiveLayout } from "./support/weekly-meetings-layout-helpers";
 import { setRolloutSwitch } from "./support/rollout-switches";
 
 const password = process.env.E2E_TEST_USER_PASSWORD;
@@ -79,4 +80,43 @@ test("Weekly schedule selects today, synchronises controls and preserves canonic
     await expect(page.getByRole("region", { name: "Meetings schedule", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: new RegExp(`${today.split("-").reverse().join("-")} · Scouts`) })).toBeVisible();
   } finally { await clearScheduleMeetings(); }
+});
+
+
+test("SW-642 weekly page actions remain independently gated above both schedule variants", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "chromium", "Responsive viewport and rollout checks run once on desktop Chromium.");
+  test.skip(!password, "Configure canonical E2E credentials.");
+  const db = scheduleFixtureDb();
+  const matrixSetting = db.doc("siteSettings/attendanceExperience");
+  const previous = await matrixSetting.get();
+  await seedScheduleMeetings();
+  try {
+    await matrixSetting.delete();
+    await loginAsLeader(page, { email: process.env.E2E_SUPER_ADMIN_EMAIL || "superadmin@example.com", password: password! });
+    await page.goto("/leader/weekly");
+    const actions = page.getByRole("group", { name: "Page actions" });
+    await expect(actions.getByRole("link", { name: "Create Meeting" })).toBeVisible();
+    await expect(actions.getByRole("link", { name: "Attendance Matrix" })).toHaveCount(0);
+    await matrixSetting.set({ version: "redesigned" });
+    await db.doc("siteSettings/scheduleExperience").set({ version: "redesigned" });
+    const schedule = page.getByRole("region", { name: "Meetings schedule", exact: true });
+    await expect(schedule).toBeVisible();
+    await assertWeeklyMeetingsResponsiveLayout(page, testInfo, true);
+    const open = schedule.getByRole("article", { name: "Scouts · Schedule fixture 1", exact: true }).getByRole("link", { name: "Edit meeting" });
+    await open.click();
+    await expect(page.getByRole("button", { name: "Back to Weekly Meetings", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back to Weekly Meetings", exact: true }).click();
+    await expect(open).toBeFocused();
+    await page.goto("/leader/weekly?meeting=000-sw177-schedule-today");
+    await expect(page.getByRole("button", { name: "Back to Weekly Meetings", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Back to Weekly Meetings", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Weekly Meetings", exact: true })).toBeFocused();
+    await db.doc("siteSettings/scheduleExperience").delete();
+    await expect(page.getByRole("region", { name: "Meetings schedule", exact: true })).toHaveCount(0);
+    await expect(actions.getByRole("link", { name: "Attendance Matrix" })).toBeVisible();
+  } finally {
+    if (previous.exists) await matrixSetting.set(previous.data()!);
+    else await matrixSetting.delete();
+    await clearScheduleMeetings();
+  }
 });

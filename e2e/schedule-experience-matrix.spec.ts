@@ -42,12 +42,17 @@ test("Read-only meeting access and section boundaries survive redesigned schedul
   await seedScheduleMeetings();
   const db = scheduleFixtureDb();
   await db.doc("siteSettings/scheduleExperience").set({ version: "redesigned" });
+  const matrixSetting = db.doc("siteSettings/attendanceExperience");
+  const priorMatrix = await matrixSetting.get();
+  await matrixSetting.set({ version: "redesigned" });
   await db.doc("weeklyMeetings/000-sw177-private-beavers").set({ section: "Beavers", meetingDate: "2099-01-01", status: "open", theme: "Private Beavers fixture", entries: [], notes: "", activities: [], badgeworkPlan: [] });
   try {
     await loginAsLeader(page, { email: "test.group.secretary@example.com", password: password! });
     await page.goto("/leader/weekly");
     const schedule = page.getByRole("region", { name: "Meetings schedule", exact: true });
     await expect(schedule).toBeVisible();
+    await expect(page.getByRole("link", { name: "Create Meeting", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Attendance Matrix", exact: true })).toHaveCount(0);
     await expect(schedule.getByRole("link", { name: "Edit meeting", exact: true })).toHaveCount(0);
     await expect(schedule.getByRole("link", { name: "Copy meeting", exact: true })).toHaveCount(0);
     await page.goto("/leader/settings");
@@ -58,12 +63,19 @@ test("Read-only meeting access and section boundaries survive redesigned schedul
       await loginAsLeader(scoped, { email: "test.scout.programme.scouter@example.com", password: password! });
       await scoped.goto("/leader/weekly");
       await expect(scoped.getByRole("region", { name: "Meetings schedule", exact: true })).toBeVisible();
+      await expect(scoped.getByRole("link", { name: "Create Meeting", exact: true })).toBeVisible();
+      await expect(scoped.getByRole("link", { name: "Attendance Matrix", exact: true })).toBeVisible();
       await expect(scoped.getByText("Private Beavers fixture", { exact: false })).toHaveCount(0);
       await scoped.goto("/leader/weekly?meeting=000-sw177-private-beavers");
       await expect(scoped.getByTestId("page-weekly-meetings")).toBeVisible();
       await expect(scoped.getByText("Private Beavers fixture", { exact: false })).toHaveCount(0);
     } finally { await context.close(); }
-  } finally { await db.doc("weeklyMeetings/000-sw177-private-beavers").delete(); await clearScheduleMeetings(); }
+  } finally {
+    if (priorMatrix.exists) await matrixSetting.set(priorMatrix.data()!);
+    else await matrixSetting.delete();
+    await db.doc("weeklyMeetings/000-sw177-private-beavers").delete();
+    await clearScheduleMeetings();
+  }
 });
 
 test("Touch swipe and pointer browsing keep the event tile and date in sync", async ({ page, context }, testInfo) => {

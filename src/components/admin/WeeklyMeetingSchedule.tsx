@@ -34,7 +34,7 @@ export default function WeeklyMeetingSchedule({ records, readOnly, canEditAll, s
           {record.programmeNotes && <ExpandableMeetingNotes key={selected ? "active" : "inactive"} notes={record.programmeNotes} />}
         </Stack>,
         actions: <>
-          <Button component={Link} to={href} variant="contained" color="secondary">{actions.edit ? "Edit meeting" : "View meeting"}</Button>
+          <Button data-weekly-meeting-origin={`schedule:${record.id}`} component={Link} to={href} variant="contained" color="secondary">{actions.edit ? "Edit meeting" : "View meeting"}</Button>
           {actions.copy && <Button component={Link} to={`/leader/weekly/copy/${encodeURIComponent(record.id)}`} variant="outlined" color="secondary">Copy meeting</Button>}
         </>
       };

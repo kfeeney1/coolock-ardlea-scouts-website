@@ -275,15 +275,24 @@ test.describe("SW-178 canonical role navigation", () => {
     }
   });
 
-  test("SW-174 Weekly Meetings has no visible title tile and keeps Create Meeting usable without overflow", async ({ page }) => {
+  test("SW-642 Weekly Meetings keeps its approved compact heading and grouped Create Meeting action usable without overflow", async ({ page }) => {
     await login(page, credentials("E2E_SUPER_ADMIN"));
     await page.goto("/leader/weekly");
-    // Keep the semantic h1 for accessibility; SW-174 removes the redundant visual title card/introduction.
-    await expect(page.getByRole("heading", { name: "Weekly Meetings" })).toBeAttached();
-    await expect(page.getByTestId("leader-page-actions")).toHaveCount(0);
+    // SW-488 explicitly approves a visible heading, short description and grouped actions on this page.
+    const heading = page.getByRole("heading", { name: "Weekly Meetings", exact: true });
+    await expect(heading).toHaveCount(1);
+    await expect(heading).toBeVisible();
+    expect((await heading.boundingBox())!.height).toBeGreaterThan(1);
+    await expect(page.getByText("Plan a meeting, continue a session, or revisit past meetings.", { exact: true })).toBeVisible();
     await expect(page.getByText("Manage weekly meetings", { exact: false })).toHaveCount(0);
-    const create = page.getByRole("link", { name: "Create Meeting" });
+    const actions = page.getByRole("group", { name: "Page actions", exact: true });
+    await expect(actions).toHaveCount(1);
+    await expect(actions).toHaveAttribute("data-testid", "leader-page-actions");
+    const create = actions.getByRole("link", { name: "Create Meeting", exact: true });
     await expect(create).toBeVisible();
+    await expect(create).toHaveAttribute("href", "/leader/weekly/create");
+    expect((await create.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await create.click();
     await expect(page).toHaveURL(/\/leader\/weekly\/create$/);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);

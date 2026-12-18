@@ -221,7 +221,7 @@ test("attendance rollout reaches a separate leader session independently of mixe
   } finally { await otherSession.close(); await cleanup(); }
 });
 
-test("Weekly Meetings opens a matrix-only view before Meeting History and keeps both existing experiences available when disabled", async ({ page }) => {
+test("Weekly Meetings opens a matrix-only view from above the schedule and keeps both existing experiences available when disabled", async ({ page }) => {
   test.skip(!password, "Configure canonical E2E credentials.");
   const cleanup = await seedAttendanceMatrix();
   const db = scheduleFixtureDb();
@@ -235,7 +235,18 @@ test("Weekly Meetings opens a matrix-only view before Meeting History and keeps 
     const historyHeading = page.getByRole("heading", { name: "Meeting History", exact: true });
     await expect(link).toBeVisible();
     await expect(historyHeading).toBeVisible();
-    expect(await link.evaluate(node => node.nextElementSibling?.querySelector("h5")?.textContent?.trim() === "Meeting History")).toBe(true);
+    const actions = page.getByRole("group", { name: "Page actions" });
+    await expect(actions.getByRole("link", { name: "Create Meeting", exact: true })).toBeVisible();
+    await expect(actions.getByRole("link", { name: "Attendance Matrix", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^(Open Meeting|Meeting schedule)$/i })).toBeVisible();
+    expect(await link.evaluate(node => {
+      const headings = [...document.querySelectorAll("h5")];
+      const schedule = headings.find(heading => /^(Open Meeting|Meeting schedule)$/i.test(heading.textContent?.trim() ?? ""));
+      const history = headings.find(heading => heading.textContent?.trim() === "Meeting History");
+      return Boolean(schedule && history &&
+        (node.compareDocumentPosition(schedule) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (schedule.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING));
+    })).toBe(true);
 
     await link.click();
     await expect(page).toHaveURL(/\/leader\/attendance\?view=matrix$/);
