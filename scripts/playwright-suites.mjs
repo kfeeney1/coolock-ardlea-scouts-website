@@ -63,6 +63,7 @@ export const suiteSpecs = {
     "mobile-consent-medication.spec.ts",
     "scouter-consent-inheritance.spec.ts",
     "parent-approved-journey.spec.ts",
+    "parent-consent-redesign.spec.ts",
     "parent-leader-context.spec.ts",
     "parent-portal.spec.ts",
     "poll-management-acknowledgement.spec.ts",
