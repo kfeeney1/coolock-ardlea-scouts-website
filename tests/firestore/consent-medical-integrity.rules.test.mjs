@@ -73,6 +73,35 @@ test("approved parent can create consent only for an explicitly linked member", 
   await assertFails(setDoc(doc(db, "consentApplications/parent-other"), { ...consent, memberId: "member-other" }));
 });
 
+test("SW-643 linked parent can save the optional second guardian mobile on an existing consent", async () => {
+  const record = { ...consent, submittedAt: new Date(), memberId: "member-own", gpName: "Original GP" };
+  await seed([
+    ["members/member-own", { displayName: "Alex Scout", dateOfBirth: "2015-01-02", section: "Cubs", status: "active" }],
+    ["members/member-other", { displayName: "Other Scout", dateOfBirth: "2015-02-03", section: "Cubs", status: "active" }],
+    ["parentAccounts/parent-1", { uid: "parent-1", status: "approved", memberIds: ["member-own"], linkedSections: ["Cubs"] }],
+    ["parentAccounts/parent-pending", { uid: "parent-pending", status: "pending", memberIds: ["member-own"], linkedSections: ["Cubs"] }],
+    ["consentApplications/own-existing", record],
+    ["consentApplications/other-existing", { ...record, memberId: "member-other" }]
+  ]);
+  const db = testEnv.authenticatedContext("parent-1").firestore();
+  const own = doc(db, "consentApplications/own-existing");
+  const audit = { parentUpdatedBy: "parent-1", updatedByParent: true, parentUpdatedAt: serverTimestamp(), updatedAt: serverTimestamp() };
+  // Older consent records lack mobile2. Saving any existing form must accept
+  // the editor's explicitly editable second-guardian contact field.
+  await assertSucceeds(updateDoc(own, { ...audit, gpName: "Updated GP", mobile2: "" }));
+  await assertSucceeds(updateDoc(own, { ...audit, parent2Name: "Second guardian", mobile2: "0861234567" }));
+  const saved = await assertSucceeds(getDoc(own));
+  assert.equal(saved.data().mobile2, "0861234567");
+  assert.equal(saved.data().gpName, "Updated GP");
+  await assertSucceeds(updateDoc(own, { ...audit, parent2Name: "", mobile2: "" }));
+  await assertFails(updateDoc(doc(db, "consentApplications/other-existing"), { ...audit, mobile2: "0861234567" }));
+  const pending = testEnv.authenticatedContext("parent-pending").firestore();
+  await assertFails(updateDoc(doc(pending, "consentApplications/own-existing"), { ...audit, parentUpdatedBy: "parent-pending", mobile2: "0861234567" }));
+  for (const forbidden of [{ childName: "Changed identity" }, { memberId: "member-other" }, { section: "Scouts" }, { status: "reviewed" }, { consentTo: "2025-01-01" }, { parentUpdatedBy: "another-parent" }]) {
+    await assertFails(updateDoc(own, { ...audit, mobile2: "0861234567", ...forbidden }));
+  }
+});
+
 test("only Super Admin can replace an existing canonical relationship with reconciliation metadata", async () => {
   await seed([
     ["members/member-old", { displayName: "Old Scout", dateOfBirth: "2015-01-02", section: "Cubs", status: "active" }],
