@@ -21,6 +21,7 @@ type Props = {
     onChange: (next: MedicationManagementData) => void;
     sharedIdentity?: SharedIdentity;
     memberSection?: string;
+    compact?: boolean;
 };
 
 export function createMedicationEntry(authFrom = "", authTo = ""): MedicationEntry {
@@ -96,7 +97,7 @@ export function validateMedication(data: MedicationManagementData, mode: "youth"
     return errors;
 }
 
-export default function MedicationManagementForm({ mode, value, errors, onChange, sharedIdentity, memberSection = "" }: Props) {
+export default function MedicationManagementForm({ mode, value, errors, onChange, sharedIdentity, memberSection = "", compact = false }: Props) {
     const entries = medicationEntries(value);
     const [scouters, setScouters] = useState<AuthorisedScouterOption[]>([]);
     const [scouterLoadError, setScouterLoadError] = useState("");
@@ -135,8 +136,8 @@ export default function MedicationManagementForm({ mode, value, errors, onChange
     };
     const removeMedication = (index: number) => onChange(withEntries(value, entries.filter((_, i) => i !== index)));
 
-    return <Box sx={{ mt: 4 }}>
-        <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 3 } }}>
+    return <Box sx={{ mt: compact ? 1 : 4, minWidth: 0 }}>
+        <Paper variant="outlined" sx={{ p: { xs: compact ? 1 : 2.5, md: 3 } }}>
             <FormControlLabel control={<Checkbox color="success" checked={value.enabled} onChange={(event) => {
                     if (!event.target.checked) return onChange({ ...value, enabled: false });
                     const defaults = medicationAuthorisationDefaults();
@@ -147,7 +148,7 @@ export default function MedicationManagementForm({ mode, value, errors, onChange
         {value.enabled && <Box sx={{ mt: 3 }}>
             <Alert severity="warning" sx={{ mb: 3 }}>{mode === "youth" ? "It is the responsibility of parents or guardians to provide full and accurate information about the child's medication requirements." : "Provide the medication information below for emergency reference and medication management."}</Alert>
             <Typography variant="h5" color="secondary" sx={{ mb: 2 }}>{mode === "youth" ? "Child's Information" : "Scouter's Information"}</Typography>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5 }}>
                 <TextField required label={mode === "youth" ? "Child's name" : "Scouter's name"} name="memberName" value={value.memberName} onChange={textChange} error={Boolean(errors.memberName)} helperText={errors.memberName} />
                 <DatePickerField required label="Date of birth" name="dateOfBirth" value={value.dateOfBirth} onChange={textChange} error={Boolean(errors.dateOfBirth)} helperText={errors.dateOfBirth} slotProps={{ inputLabel: { shrink: true } }} />
                 <TextField required label={mode === "youth" ? "Child's address" : "Scouter's address"} name="address" value={value.address} onChange={textChange} error={Boolean(errors.address)} helperText={errors.address} sx={{ gridColumn: { sm: "1 / -1" } }} />
@@ -155,15 +156,15 @@ export default function MedicationManagementForm({ mode, value, errors, onChange
 
             <Typography variant="h5" color="secondary" sx={{ mt: 4, mb: 2 }}>Medication Information</Typography>
             <Stack spacing={2.5}>
-                {entries.map((entry, index) => <Paper key={index} variant="outlined" data-testid={`medication-entry-${index}`} sx={{ p: 2.5 }}>
+                {entries.map((entry, index) => <Paper key={index} variant="outlined" data-testid={`medication-entry-${index}`} sx={{ p: compact ? { xs: 1, sm: 2.5 } : 2.5, minWidth: 0 }}>
                     <Stack direction="row" spacing={2} sx={{ mb: 2, alignItems: "center", justifyContent: "space-between" }}>
                         <Typography variant="h6">Medication {index + 1}</Typography>
                         {entries.length > 1 && <Button color="error" onClick={() => removeMedication(index)} aria-label={`Remove medication ${index + 1}`}>Remove</Button>}
                     </Stack>
-                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}>
-                        <TextField required label="Name of medicine" value={entry.medicineName} onChange={(e) => updateEntry(index, "medicineName", e.target.value)} error={Boolean(errors.medicineName && !entry.medicineName)} sx={{ gridColumn: { sm: "1 / -1" } }} />
-                        <TextField required label="Dosage to be taken" value={entry.dosage} onChange={(e) => updateEntry(index, "dosage", e.target.value)} error={Boolean(errors.dosage && !entry.dosage)} />
-                        <TextField required label="Frequency of dosage" value={entry.frequency} onChange={(e) => updateEntry(index, "frequency", e.target.value)} error={Boolean(errors.frequency && !entry.frequency)} />
+                    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5 }}>
+                        <TextField required label="Name of medicine" value={entry.medicineName} onChange={(e) => updateEntry(index, "medicineName", e.target.value)} error={Boolean(errors.medicineName && !entry.medicineName.trim())} helperText={!entry.medicineName.trim() ? errors.medicineName : undefined} sx={{ gridColumn: { sm: "1 / -1" } }} />
+                        <TextField required label="Dosage to be taken" value={entry.dosage} onChange={(e) => updateEntry(index, "dosage", e.target.value)} error={Boolean(errors.dosage && !entry.dosage.trim())} helperText={!entry.dosage.trim() ? errors.dosage : undefined} />
+                        <TextField required label="Frequency of dosage" value={entry.frequency} onChange={(e) => updateEntry(index, "frequency", e.target.value)} error={Boolean(errors.frequency && !entry.frequency.trim())} helperText={!entry.frequency.trim() ? errors.frequency : undefined} />
                         <TextField label="Quantity supplied" value={entry.quantitySupplied} onChange={(e) => updateEntry(index, "quantitySupplied", e.target.value)} />
                         <TextField label="Method of administration" value={entry.method} onChange={(e) => updateEntry(index, "method", e.target.value)} />
                         <TextField multiline minRows={2} label="Other relevant information" value={entry.otherInfo} onChange={(e) => updateEntry(index, "otherInfo", e.target.value)} sx={{ gridColumn: { sm: "1 / -1" } }} />
@@ -176,7 +177,7 @@ export default function MedicationManagementForm({ mode, value, errors, onChange
 
             <Typography variant="h5" color="secondary" sx={{ mt: 4, mb: 2 }}>Doctor & Pharmacy</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>These details are shared across all medications for this member.</Typography>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5 }}>
                 <TextField label="Prescribing doctor" name="doctorName" value={value.doctorName} onChange={textChange} />
                 <TextField type="tel" inputMode="tel" label="Doctor's telephone" name="doctorTel" value={value.doctorTel} onChange={textChange} />
                 <TextField label="Dispensing pharmacy" name="pharmacyName" value={value.pharmacyName} onChange={textChange} />
@@ -187,7 +188,7 @@ export default function MedicationManagementForm({ mode, value, errors, onChange
             <Alert severity="info">{mode === "youth" ? "I confirm that I have provided full and accurate medication information. I request and authorise the named Scouters to administer the medication described above." : "I confirm that the medical information above is correct and provide it for emergency reference purposes."}</Alert>
             {mode === "youth" && <Box sx={{ mt: 3 }}>
                 {scouterLoadError && <Alert severity="error" sx={{ mb: 2 }}>{scouterLoadError}</Alert>}
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}>
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5 }}>
                     <FormControl>
                         <InputLabel>Scouter 1</InputLabel>
                         <Select label="Scouter 1" value={value.scouter1Id || ""} onChange={(event) => selectScouter(1, String(event.target.value))}>
@@ -204,7 +205,7 @@ export default function MedicationManagementForm({ mode, value, errors, onChange
                     </FormControl>
                 </Box>
             </Box>}
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5, mt: 3 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5, mt: 3 }}>
                 <TextField required label={mode === "youth" ? "Signature of parent / guardian" : "Signature (full name)"} name="signature" value={value.signature} onChange={textChange} error={Boolean(errors.signature)} helperText={errors.signature ?? "Type the full name as the electronic signature."} />
                 <DatePickerField required label="Date" name="signatureDate" value={value.signatureDate} onChange={textChange} error={Boolean(errors.signatureDate)} helperText={errors.signatureDate} slotProps={{ inputLabel: { shrink: true } }} />
             </Box>

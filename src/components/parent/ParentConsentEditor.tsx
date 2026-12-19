@@ -3,7 +3,7 @@ import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/ma
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import MedicationManagementForm, { validateMedication } from "../consent/MedicationManagementForm";
 import YesNoField from "../consent/YesNoField";
-import type { ParentConsentRecord } from "../../services/parentConsent";
+import type { ParentConsentRecord, ParentLinkedMember } from "../../services/parentConsent";
 import { updateParentConsent, validateParentConsentRecord } from "../../services/parentConsent";
 import type { MedicationManagementData } from "../../services/consentApplications";
 import { focusFirstInvalidFieldAfterRender } from "../../services/formValidationFocus";
@@ -11,18 +11,20 @@ import { sanitizePhoneInput } from "../../services/phoneInput";
 import DateRangeFields from "../DateRangeFields";
 import { useParentConsentDraftGuard } from "./ParentConsentDraftGuard";
 import ParentConsentPanel from "./ParentConsentPanel";
-import { firstInvalidConsentPanel, type ConsentPanelKey } from "./parentConsentPanels.ts";
+import { firstInvalidConsentPanel, parentConsentDisplayErrors, type ConsentPanelKey } from "./parentConsentPanels.ts";
+import { createParentConsentSaveGate } from "./parentConsentSaveGate.ts";
+import { isValidDateRange } from "../../services/dateRangeLogic";
 import { formatSiteDateTime } from "../../services/siteDateFormat";
 
-type Props = { consent: ParentConsentRecord; onSaved: () => Promise<void> | void; redesigned?: boolean };
+type Props = { consent: ParentConsentRecord; onSaved: () => Promise<void> | void; redesigned?: boolean; member?: ParentLinkedMember };
 type ConsentErrors = ReturnType<typeof validateParentConsentRecord>;
 const PHONE_FIELDS = new Set<keyof ParentConsentRecord>(["gpTel", "mobile1", "mobile2", "homePhone", "workPhone", "altContactPhone"]);
 
-export default function ParentConsentEditor({ consent, onSaved, redesigned: configuredRedesign = false }: Props) {
+export default function ParentConsentEditor({ consent, onSaved, redesigned: configuredRedesign = false, member }: Props) {
     const [redesigned] = useState(configuredRedesign);
     const [form, setForm] = useState(consent);
     const [saving, setSaving] = useState(false);
-    const inFlight = useRef(false);
+    const [saveGate] = useState(createParentConsentSaveGate);
     const [persisted, setPersisted] = useState(consent);
     const dirty = JSON.stringify(form) !== JSON.stringify(persisted);
     const guard = useParentConsentDraftGuard();
@@ -42,16 +44,18 @@ export default function ParentConsentEditor({ consent, onSaved, redesigned: conf
     const editorRef = useRef<HTMLDivElement | null>(null);
 
     const set = (key: keyof ParentConsentRecord, value: string) => {
+        if (saveGate.isSaving()) return;
         const next = PHONE_FIELDS.has(key) ? sanitizePhoneInput(value) : value;
         setForm((current) => ({ ...current, [key]: next }));
         setValidationErrors((current) => ({ ...current, [key]: undefined }));
     };
 
     const save = async (): Promise<boolean> => {
-        if (inFlight.current || created) return false;
+        if (saveGate.isSaving() || created) return false;
         setMessage(""); setError("");
-        const validation = validateParentConsentRecord(form);
         const medicationValidation = validateMedication(form.medicationManagement, "youth");
+        const validation = parentConsentDisplayErrors(validateParentConsentRecord(form), medicationValidation,
+            isValidDateRange(form.consentFrom, form.consentTo, { requireStart: true, requireEnd: true }));
         setValidationErrors(validation); setMedicationErrors(medicationValidation);
         if (Object.values(validation).some(Boolean) || Object.values(medicationValidation).some(Boolean)) {
             setError("Please correct the highlighted fields before saving.");
@@ -60,21 +64,24 @@ export default function ParentConsentEditor({ consent, onSaved, redesigned: conf
             focusFirstInvalidFieldAfterRender(editorRef.current?.querySelector(`[data-consent-panel="${panel}"]`) ?? editorRef.current ?? document);
             return false;
         }
-        inFlight.current = true;
         setSaving(true);
         try {
-            await updateParentConsent(consent.id, form);
-            setPersisted(form);
-            if (!consent.id) setCreated(true);
-            setMessage("Consent and medical details updated successfully.");
-            try { await onSaved(); } catch {
-                setError("Saved successfully, but the portal summary could not refresh. Reload to see the latest record.");
+            const result = await saveGate.run(
+                () => updateParentConsent(consent.id, form),
+                () => {
+                    setPersisted(form);
+                    if (!consent.id) setCreated(true);
+                    setMessage("Consent and medical details updated successfully.");
+                },
+                onSaved
+            );
+            if (result.status === "failed") {
+                setError(applicationErrorMessage(result.error, "Unable to save the consent and medical details.", "ParentConsentEditor"));
+                return false;
             }
-            return true;
-        } catch (saveError) {
-            setError(applicationErrorMessage(saveError, "Unable to save the consent and medical details.", "ParentConsentEditor"));
-            return false;
-        } finally { inFlight.current = false; setSaving(false); }
+            if (result.status === "refresh-failed") setError("Saved successfully, but the portal summary could not refresh. Reload to see the latest record.");
+            return result.status === "saved" || result.status === "refresh-failed";
+        } finally { setSaving(false); }
     };
 
     // The guard always invokes the latest draft, including edits made since registration.
@@ -85,8 +92,8 @@ export default function ParentConsentEditor({ consent, onSaved, redesigned: conf
     const register = guard?.register;
     useEffect(() => {
         if (!register || !dirty) return;
-        return register(registrationId, { save: () => saveRef.current(), discard: () => discardRef.current() });
-    }, [dirty, register, registrationId]);
+        return register(registrationId, { save: () => saveRef.current(), discard: () => discardRef.current(), isSaving: saveGate.isSaving });
+    }, [dirty, register, registrationId, saveGate]);
 
     const field = (key: keyof ParentConsentRecord, label: string, extra: Record<string, unknown> = {}) => (
         <TextField label={label} value={String(form[key] ?? "")} onChange={(e) => set(key, e.target.value)}
@@ -107,9 +114,9 @@ export default function ParentConsentEditor({ consent, onSaved, redesigned: conf
     </Box>;
 
     return <Paper ref={editorRef} variant="outlined" aria-busy={saving} sx={{ p: { xs: 1, md: 3 }, minWidth: 0, overflowWrap: "anywhere" }}>
-        <Typography variant="h5" color="secondary" sx={{ fontWeight: 800 }}>{form.childName}</Typography>
-        <Typography color="text.secondary">{form.scoutSection} · DOB {form.childDOB || "not recorded"}</Typography>
-        {redesigned && <Typography variant="body2" color="text.secondary">Read-only child details · {consent.id ? "Consent linked" : "Consent not started"}{consent.parentUpdatedAt ? ` · Last updated ${formatSiteDateTime(consent.parentUpdatedAt)}` : ""}</Typography>}
+        <Typography variant="h5" color="secondary" sx={{ fontWeight: 800 }}>{member?.displayName || form.childName}</Typography>
+        <Typography color="text.secondary">{member?.section || form.scoutSection} · DOB {member?.dateOfBirth || form.childDOB || "not recorded"}</Typography>
+        {redesigned && <Typography variant="body2" color="text.secondary">Read-only child details · {consent.id ? "Consent linked" : "Consent not started"}{consent.recordStatus ? ` · Record status: ${consent.recordStatus}` : ""}{(consent.parentUpdatedAt || consent.updatedAt || consent.submittedAt) ? ` · Last updated ${formatSiteDateTime((consent.parentUpdatedAt || consent.updatedAt || consent.submittedAt)!)}` : ""}</Typography>}
         {message && <Alert severity="success" sx={{ mt: 2 }}>{message}</Alert>}
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
 
@@ -128,9 +135,10 @@ export default function ParentConsentEditor({ consent, onSaved, redesigned: conf
         <TextField fullWidth multiline minRows={3} required={["seriousIllness","regularMeds","medAllergies","allergies","dietaryReqs"].some((key) => form[key as keyof ParentConsentRecord] === "Yes")}
             label="Medical details / further information" value={form.medicalFurtherInfo} onChange={(e) => set("medicalFurtherInfo", e.target.value)}
             error={Boolean(validationErrors.medicalFurtherInfo)} helperText={validationErrors.medicalFurtherInfo} sx={{ mt: 2 }} /></>)}
-        {panel("medication", "Medication management", <MedicationManagementForm mode="youth" value={form.medicationManagement} errors={medicationErrors}
+        {panel("medication", "Medication management", <MedicationManagementForm compact={redesigned} mode="youth" value={form.medicationManagement} errors={medicationErrors}
             sharedIdentity={{ memberName: form.childName, dateOfBirth: form.childDOB, address: form.homeAddress }}
             onChange={(medicationManagement) => {
+                if (saveGate.isSaving()) return;
                 setMedicationErrors({});
                 setForm((current) => ({ ...current, gpName: current.gpName || medicationManagement.doctorName,
                     gpTel: current.gpTel || medicationManagement.doctorTel, medicationManagement }));

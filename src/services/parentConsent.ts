@@ -52,6 +52,7 @@ export type ParentConsentRecord = {
     altContactPhone: string;
     additionalInfo: string;
     medicationManagement: MedicationManagementData;
+    recordStatus?: string;
     updatedByParent: boolean;
     submittedAt: Date | null;
     parentUpdatedAt: Date | null;
@@ -144,6 +145,7 @@ function mapConsent(id: string, data: Record<string, unknown>): ParentConsentRec
             dateOfBirth: childDOB,
             address: stringValue(data, "homeAddress") || medicationValue(data.medicationManagement).address
         },
+        recordStatus: stringValue(data, "status"),
         updatedByParent: data.updatedByParent === true,
         submittedAt: timestampToDate(data.submittedAt),
         parentUpdatedAt: timestampToDate(data.parentUpdatedAt),

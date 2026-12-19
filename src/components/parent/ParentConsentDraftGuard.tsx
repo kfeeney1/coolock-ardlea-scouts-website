@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useRef, useState, type ReactNod
 import { afterTransientOverlayClose } from "../../services/afterTransientOverlayClose";
 import { useParentConsentNavigationGuard } from "./useParentConsentNavigationGuard";
 
-type Draft = { save: () => Promise<boolean>; discard: () => void };
+type Draft = { save: () => Promise<boolean>; discard: () => void; isSaving: () => boolean };
 type Guard = { register: (id: string, draft: Draft) => () => void; request: (action: () => void) => void; hasDrafts: () => boolean };
 const Context = createContext<Guard | null>(null);
 export const useParentConsentDraftGuard = () => useContext(Context);
@@ -38,6 +38,7 @@ export default function ParentConsentDraftGuard({ children }: { children: ReactN
     };
     const discard = () => {
         if (savingRef.current) return;
+        if ([...drafts.current.values()].some(draft => draft.isSaving())) { setFailed(true); return; }
         for (const draft of drafts.current.values()) draft.discard();
         drafts.current.clear();
         finish();

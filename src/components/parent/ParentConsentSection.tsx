@@ -198,7 +198,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                           ? `This form was last updated by a parent on ${formatDate(record.parentUpdatedAt || record.updatedAt)}.`
                           : "This linked form has not yet been updated through the Parent Portal."}
                       </Alert>
-                      <ParentConsentEditor redesigned={experience === "redesigned"} consent={record} onSaved={handleSaved} />
+                      <ParentConsentEditor member={member} redesigned={experience === "redesigned"} consent={record} onSaved={handleSaved} />
                     </Box>
                   ))}
                   {draft && (
@@ -206,7 +206,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                       <Alert severity="info" sx={{ mb: 1.5 }}>
                         No consent is on file for this child yet. Complete the form below and save it to create the linked consent record.
                       </Alert>
-                      <ParentConsentEditor redesigned={experience === "redesigned"} consent={draft} onSaved={handleSaved} />
+                      <ParentConsentEditor member={member} redesigned={experience === "redesigned"} consent={draft} onSaved={handleSaved} />
                     </Box>
                   )}
                 </Stack>

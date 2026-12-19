@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
     FormControl,
     FormControlLabel,
@@ -24,6 +25,7 @@ export default function YesNoField({
     error,
     onChange
 }: Props) {
+    const id = useId();
     return (
         <FormControl
             error={Boolean(error)}
@@ -38,13 +40,15 @@ export default function YesNoField({
                 backgroundColor: "background.paper"
             }}
         >
-            <Typography sx={{ fontWeight: 600 }}>
+            <Typography id={id + "-label"} sx={{ fontWeight: 600 }}>
                 {label}
             </Typography>
 
             <RadioGroup
                 row
                 aria-invalid={Boolean(error)}
+                aria-labelledby={id + "-label"}
+                aria-describedby={error ? id + "-error" : undefined}
                 value={value}
                 onChange={(event) =>
                     onChange(
@@ -66,7 +70,7 @@ export default function YesNoField({
             </RadioGroup>
 
             {error && (
-                <FormHelperText>{error}</FormHelperText>
+                <FormHelperText id={id + "-error"}>{error}</FormHelperText>
             )}
         </FormControl>
     );
