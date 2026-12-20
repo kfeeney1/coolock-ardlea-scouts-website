@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { scheduleFixtureDb } from "./support/schedule-fixtures";
 import { acquireParentConsentSettingLock, setParentConsentEnabled, setParentConsentEditorRedesign } from "./helpers/parent-consent-setting";
 
 const parentEmail = process.env.E2E_PARENT_EMAIL;
@@ -158,5 +159,147 @@ test("redesigned medication and child switching validate collapsed fields and pe
             if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
             if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
         } finally { await release(); }
+    }
+});
+
+
+test("redesigned new linked consent refreshes tasks and persists on reload", async ({ page, browser }, testInfo) => {
+    test.skip(!["chromium", "mobile-chromium"].includes(testInfo.project.name), "Verify desktop and mobile Chromium.");
+    test.skip(!password || !parentEmail, "Configure canonical E2E parent credentials.");
+    if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 320, height: 720 });
+    // The existing fixture helper refuses to connect to anything except the local demo emulator.
+    const db = scheduleFixtureDb();
+    const records = db.collection("consentApplications").where("memberId", "==", "TEST_member_beaver_02");
+    const release = await acquireParentConsentSettingLock();
+    let previousEnabled: boolean | undefined;
+    let previousRedesign: boolean | undefined;
+    let restoreRecords: (() => Promise<void>) | undefined;
+    try {
+        previousEnabled = await setParentConsentEnabled(browser, true);
+        previousRedesign = await setParentConsentEditorRedesign(browser, true);
+        // Keep the legacy creation journey intact regardless of test/project ordering.
+        const original = (await records.get()).docs;
+        restoreRecords = async () => {
+            for (const record of (await records.get()).docs) await record.ref.delete();
+            for (const record of original) await record.ref.set(record.data());
+        };
+        for (const record of original) await record.ref.delete();
+        await page.goto("/parent?child=TEST_member_beaver_02#parent-medical-consent");
+        await page.getByLabel("Email").fill(parentEmail!);
+        await page.getByLabel("Password").fill(password!);
+        await page.getByRole("button", { name: "Sign In" }).click();
+        const count = page.getByTestId("parent-medical-attention-count");
+        await expect(count).toHaveText("1");
+        const tile = page.getByTestId("parent-consent-tile-TEST_member_beaver_02");
+        await tile.getByRole("button", { name: /Complete consent for/ }).click();
+        const save = tile.getByRole("button", { name: "Save Consent & Medical Details" });
+        const choose = async (field: string, value: "Yes" | "No") => {
+            const question = tile.getByTestId(`parent-consent-select-${field}`);
+            await expect(question.getByRole("radio", { checked: true })).toHaveCount(0);
+            await question.getByRole("radio", { name: value, exact: true }).check();
+        };
+        for (const field of ["photoConsent", "waterActivities", "canSwim"]) await choose(field, "No");
+        await tile.getByRole("button", { name: "Medical information", exact: true }).click();
+        for (const field of ["seriousIllness", "regularMeds", "medAllergies", "allergies", "dietaryReqs"]) await choose(field, "No");
+        await choose("vaccinated", "Yes");
+        const gp = tile.getByRole("button", { name: "GP details", exact: true });
+        await save.click();
+        await expect(gp).toHaveAttribute("aria-expanded", "true");
+        const gpName = tile.getByLabel("GP name", { exact: true });
+        await expect(gpName).toBeFocused();
+        await expect(gpName).toHaveAttribute("aria-invalid", "true");
+        await gpName.fill("Dr Synthetic");
+        await tile.getByLabel("GP telephone").fill("012345678");
+        await tile.getByLabel("GP address").fill("Synthetic Clinic");
+        await tile.getByRole("button", { name: "Parent & emergency contacts", exact: true }).click();
+        await tile.getByLabel("Parent / guardian 1", { exact: true }).fill("Synthetic Parent");
+        await tile.getByLabel("Parent / guardian 1 mobile").fill("087abc1234567");
+        await expect(tile.getByLabel("Parent / guardian 1 mobile")).toHaveValue("0871234567");
+        await tile.getByLabel("Email", { exact: true }).fill(parentEmail!);
+        await tile.getByLabel("Home address").fill("1 Synthetic Road");
+        await tile.getByLabel("Alternative emergency contact").fill("Synthetic Adult");
+        await tile.getByLabel("Alternative contact phone").fill("0861234567");
+        await expect(tile.getByText("Unsaved changes", { exact: true })).toBeVisible();
+        expect((await records.get()).empty).toBe(true);
+        await save.click();
+        await expect(count).toHaveText("0");
+        const created = (await records.get()).docs;
+        expect(created).toHaveLength(1);
+        expect(created[0].data()).toMatchObject({
+            memberId: "TEST_member_beaver_02", section: "Beavers", formType: "youth-activity-consent",
+            gpName: "Dr Synthetic", mobile1: "0871234567", updatedByParent: true
+        });
+        await page.reload();
+        await expect(count).toHaveText("0");
+        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await gp.click();
+        await expect(gpName).toHaveValue("Dr Synthetic");
+
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    } finally {
+        try {
+            await restoreRecords?.();
+        } finally {
+            try {
+                if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
+                if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
+            } finally { await release(); }
+        }
+    }
+});
+
+
+test("redesigned consent retains a failed edit and permits explicit retry", async ({ page, browser }, testInfo) => {
+    test.skip(!["chromium", "mobile-chromium"].includes(testInfo.project.name), "Verify desktop and mobile Chromium.");
+    test.skip(!password || !parentEmail, "Configure canonical E2E parent credentials.");
+    if (testInfo.project.name === "mobile-chromium") await page.setViewportSize({ width: 320, height: 720 });
+    const ref = scheduleFixtureDb().doc("consentApplications/TEST_flow_consent_youth_medication");
+    const release = await acquireParentConsentSettingLock();
+    let previousEnabled: boolean | undefined;
+    let previousRedesign: boolean | undefined;
+    let restoreRecord: (() => Promise<unknown>) | undefined;
+    try {
+        previousEnabled = await setParentConsentEnabled(browser, true);
+        previousRedesign = await setParentConsentEditorRedesign(browser, true);
+        const original = (await ref.get()).data();
+        expect(original).toBeDefined();
+        restoreRecord = () => ref.set(original!);
+        await page.goto("/parent?child=TEST_member_beaver_01#parent-medical-consent");
+        await page.getByLabel("Email").fill(parentEmail!);
+        await page.getByLabel("Password").fill(password!);
+        await page.getByRole("button", { name: "Sign In" }).click();
+        const tile = page.getByTestId("parent-consent-tile-TEST_member_beaver_01");
+        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        const gp = tile.getByRole("button", { name: "GP details", exact: true });
+        await gp.click();
+        const gpName = tile.getByLabel("GP name", { exact: true });
+        const save = tile.getByRole("button", { name: "Save Consent & Medical Details" });
+        await gpName.fill("Dr Synthetic retry");
+        // A missing document rejects the real update, not a mocked UI operation.
+        await ref.delete();
+        await save.click();
+        await expect(tile.getByRole("alert").filter({ hasText: "Unable to save the consent and medical details." })).toBeVisible();
+        await expect(tile.getByText("Unsaved changes", { exact: true })).toBeVisible();
+        await expect(gpName).toHaveValue("Dr Synthetic retry");
+        await expect(tile.getByRole("alert").filter({ hasText: "Consent and medical details updated successfully." })).toHaveCount(0);
+        await expect(save).toBeEnabled();
+        await ref.set(original!);
+        await save.click();
+        await expect(tile.getByRole("alert").filter({ hasText: "Consent and medical details updated successfully." })).toBeVisible();
+        await expect(tile.getByText("No unsaved changes", { exact: true })).toBeVisible();
+        expect((await ref.get()).get("gpName")).toBe("Dr Synthetic retry");
+        await page.reload();
+        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await gp.click();
+        await expect(gpName).toHaveValue("Dr Synthetic retry");
+    } finally {
+        try {
+            await restoreRecord?.();
+        } finally {
+            try {
+                if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
+                if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
+            } finally { await release(); }
+        }
     }
 });
