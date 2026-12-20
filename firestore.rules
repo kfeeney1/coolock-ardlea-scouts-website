@@ -1434,7 +1434,7 @@ service cloud.firestore {
           && validDateRange(_writeData.consentFrom, _writeData.consentTo)
           && _writeData.parentUpdatedBy == request.auth.uid
           && !_writeData.keys().hasAny(["scoutSection"])
-          && _writeData.diff(_storedData).affectedKeys().hasOnly(["consentFrom", "consentTo", "photoConsent", "waterActivities", "canSwim", "seriousIllness", "regularMeds", "medAllergies", "allergies", "dietaryReqs", "vaccinated", "medicalFurtherInfo", "gpName", "gpTel", "gpAddress", "lastCheckup", "parent1Name", "parent2Name", "homePhone", "mobile1", "workPhone", "email", "homeAddress", "altContactName", "altContactPhone", "additionalInfo", "medicationManagement", "updatedByParent", "parentUpdatedBy", "parentUpdatedAt", "updatedAt"]));
+          && _writeData.diff(_storedData).affectedKeys().hasOnly(["consentFrom", "consentTo", "photoConsent", "waterActivities", "canSwim", "seriousIllness", "regularMeds", "medAllergies", "allergies", "dietaryReqs", "vaccinated", "medicalFurtherInfo", "gpName", "gpTel", "gpAddress", "lastCheckup", "parent1Name", "parent2Name", "homePhone", "mobile1", "mobile2", "workPhone", "email", "homeAddress", "altContactName", "altContactPhone", "additionalInfo", "medicationManagement", "updatedByParent", "parentUpdatedBy", "parentUpdatedAt", "updatedAt"]));
       }
       allow update: if _validateWrite35(request.resource.data, resource.data);
       allow delete: if false;
@@ -2450,7 +2450,7 @@ service cloud.firestore {
       // Public navigation reads a single non-sensitive projection. The canonical
       // Parent Login setting remains readable only by an active Super Admin.
       allow get: if (signedIn() && settingsId == "session")
-        || (signedIn() && settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "maintenanceExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience", "parentAccessExperience"])
+        || (signedIn() && settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "maintenanceExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience", "parentAccessExperience", "parentConsentEditorExperience"])
         || (settingsId in ["parentLogin", "parentConsent", "hallHire"] && isSuperAdmin())
         || settingsId in ["hallHirePublic", "hallHireReadiness"]
         || (settingsId == "hallHireVenue" && (isSuperAdmin() || (resource.data.confirmed == true
@@ -2489,7 +2489,7 @@ service cloud.firestore {
               && _writeData.updatedBy == request.auth.uid
               && _writeData.updatedAt == request.time
               && _writeData.keys().hasOnly(["version", "sdkRevision", "updatedAt", "updatedBy"])
-            || settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience", "parentAccessExperience"]
+            || settingsId in ["leaderNavigation", "scheduleExperience", "meetingExperience", "badgeworkExperience", "attendanceExperience", "reportsExperience", "calendarExperience", "leaderTrainingExperience", "meetingRecordsExperience", "eventEditExperience", "eventRecordExperience", "parentAccessExperience", "parentConsentEditorExperience"]
               && _writeData.version in ["existing", "redesigned"]
               && _writeData.updatedBy == request.auth.uid
               && _writeData.updatedAt == request.time

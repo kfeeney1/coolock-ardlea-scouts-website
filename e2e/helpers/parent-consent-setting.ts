@@ -36,6 +36,14 @@ export async function acquireParentConsentSettingLock(): Promise<() => Promise<v
 }
 
 export async function setParentConsentEnabled(browser: Browser, enabled: boolean): Promise<boolean> {
+  return setParentConsentSetting(browser, enabled, false);
+}
+
+export async function setParentConsentEditorRedesign(browser: Browser, enabled: boolean): Promise<boolean> {
+  return setParentConsentSetting(browser, enabled, true);
+}
+
+async function setParentConsentSetting(browser: Browser, enabled: boolean, redesign: boolean): Promise<boolean> {
   if (!password) throw new Error("Configure E2E_TEST_USER_PASSWORD to manage Parent Portal consent settings.");
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
@@ -46,13 +54,13 @@ export async function setParentConsentEnabled(browser: Browser, enabled: boolean
     await page.getByRole("button", { name: "Sign In" }).click();
     await expect(page.getByRole("heading", { name: "Leader Dashboard" })).toBeVisible();
     await page.goto("/leader/settings");
-    const setting = page.getByRole("switch", { name: "Enable Parent Portal Consent and Medical Consent" });
+    const setting = page.getByRole("switch", { name: redesign ? "Redesigned Parent Consent Editor" : "Enable Parent Portal Consent and Medical Consent" });
     await expect(setting).toBeVisible();
     await expect(setting).toBeEnabled();
     const previousEnabled = await setting.isChecked();
     if (previousEnabled !== enabled) {
       await setting.click();
-      const saveError = page.getByRole("alert").filter({ hasText: /Unable to save Parent Portal consent settings/i });
+      const saveError = page.getByRole("alert").filter({ hasText: redesign ? /Unable to save Parent Consent Editor settings/i : /Unable to save Parent Portal consent settings/i });
       await expect.poll(async () => (await setting.isChecked()) === enabled || (await saveError.count()) > 0, {
         message: `Parent Portal consent setting did not reach ${enabled ? "enabled" : "disabled"} state.`
       }).toBe(true);

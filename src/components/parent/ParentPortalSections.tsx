@@ -1,6 +1,7 @@
 import { Alert, Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from "@mui/material";
-import { Link } from "react-router-dom";
-import { useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useMemo, useRef } from "react";
+import { useParentConsentDraftGuard } from "./ParentConsentDraftGuard";
 import ParentAdventureSkillsSection from "./ParentAdventureSkillsSection";
 import ParentConsentSection from "./ParentConsentSection";
 import ParentEventConsentSection from "./ParentEventConsentSection";
@@ -33,6 +34,9 @@ export default function ParentPortalSections({
   onSectionNavigate,
   onConsentSaved
 }: Props) {
+  const guard = useParentConsentDraftGuard();
+  const navigate = useNavigate();
+  const deferredChild = useRef<string | null>(null);
   const selectedChildId = selectedChild?.id;
   // Keep the selected-child input stable across unrelated portal updates.
   const memberIds = useMemo(() => selectedChildId ? [selectedChildId] : [], [selectedChildId]);
@@ -49,7 +53,15 @@ export default function ParentPortalSections({
     {childrenLoadError && <Alert severity="warning" sx={{ mb: 3 }}>Child details could not be loaded. Portal navigation remains limited to the approved linked records.</Alert>}
     {!childrenLoadError && linkedChildren.length > 0 && <FormControl fullWidth sx={{ mb: 2, borderRadius: 2, bgcolor: "action.selected" }}>
       <InputLabel id="parent-child-context-label">Viewing information for</InputLabel>
-      <Select labelId="parent-child-context-label" label="Viewing information for" value={pendingChildId ?? selectedChild?.id ?? ""} onChange={(event) => onRememberChildSelection(event.target.value)} onClose={onCommitChildSelectionAfterClose} data-testid="parent-child-context" sx={{
+      <Select labelId="parent-child-context-label" label="Viewing information for" value={pendingChildId ?? selectedChild?.id ?? ""} onChange={(event) => {
+        if (guard?.hasDrafts()) deferredChild.current = event.target.value;
+        else onRememberChildSelection(event.target.value);
+      }} onClose={() => {
+        const childId = deferredChild.current;
+        deferredChild.current = null;
+        if (childId && guard) guard.request(() => { onRememberChildSelection(childId); onCommitChildSelectionAfterClose(); });
+        else onCommitChildSelectionAfterClose();
+      }} data-testid="parent-child-context" sx={{
         bgcolor: "background.paper",
         "& .MuiSelect-select": { minHeight: "44px", boxSizing: "border-box", whiteSpace: "normal", overflowWrap: "anywhere" },
         "&.Mui-focused": { outline: "2px solid", outlineColor: "secondary.main", outlineOffset: 2 }
@@ -66,7 +78,10 @@ export default function ParentPortalSections({
         to={`/parent?child=${encodeURIComponent(selectedChild?.id || "")}#${id}`}
         onClick={(event) => {
           if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
-            onSectionNavigate();
+            if (guard?.hasDrafts()) {
+              event.preventDefault();
+              guard.request(() => { onSectionNavigate(); navigate(`/parent?child=${encodeURIComponent(selectedChild?.id || "")}#${id}`); });
+            } else onSectionNavigate();
           }
         }} variant="outlined" color="secondary" sx={{
         minHeight: 44, justifyContent: "flex-start", textAlign: "left", overflowWrap: "anywhere",

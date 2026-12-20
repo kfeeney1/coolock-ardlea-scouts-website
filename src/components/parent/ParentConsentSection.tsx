@@ -9,7 +9,9 @@ import {
   OperationalPermissionState,
   OperationalUnavailableState
 } from "../admin/OperationalStates";
+import { useParentConsentDraftGuard } from "./ParentConsentDraftGuard";
 import ParentConsentEditor from "./ParentConsentEditor";
+import { useExperienceVersion } from "../../hooks/useAttendanceExperience";
 import { classifyFirestoreFailure, firestoreFailureMessage } from "../../services/firestoreErrors";
 import { createParentConsentDraft, loadLinkedMembers, loadParentConsents } from "../../services/parentConsent";
 import type { ParentConsentRecord, ParentLinkedMember } from "../../services/parentConsent";
@@ -22,6 +24,8 @@ function formatDate(date: Date | null): string {
 }
 
 export default function ParentConsentSection({ memberIds, onSaved }: Props) {
+  const guard = useParentConsentDraftGuard();
+  const experience = useExperienceVersion("parentConsentEditorExperience");
   const [records, setRecords] = useState<ParentConsentRecord[]>([]);
   const [members, setMembers] = useState<ParentLinkedMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +79,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
 
   // Keep an open consent editor mounted during background refreshes. Replacing the
   // entire section with a spinner loses in-progress edits and the Save action.
-  if (loading && members.length === 0) {
+  if (experience === null || (loading && members.length === 0)) {
     return <OperationalLoading minHeight={160} label="Loading linked consent and medical forms" />;
   }
 
@@ -124,7 +128,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
         label="Search children"
         placeholder="Name or section"
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
+        onChange={(event) => { const value = event.target.value; if (guard) guard.request(() => setSearch(value)); else setSearch(value); }}
         slotProps={{ htmlInput: { "data-testid": "parent-consent-search" } }}
       />
       <Typography variant="body2" color="text.secondary" role="status" aria-live="polite">
@@ -142,10 +146,13 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
             .sort((a, b) => b.getTime() - a.getTime())[0] || null;
           const open = openMemberId === member.id;
           const draft = memberRecords.length === 0 ? createParentConsentDraft(member) : null;
-          const toggle = () => setOpenMemberId(open ? "" : member.id);
+          const toggle = () => {
+            const change = () => setOpenMemberId(open ? "" : member.id);
+            if (guard) guard.request(change); else change();
+          };
 
           return (
-            <Paper key={member.id} variant="outlined" sx={{ overflow: "hidden" }} data-testid={`parent-consent-tile-${member.id}`}>
+            <Paper key={member.id} variant="outlined" sx={{ overflow: experience === "redesigned" ? "visible" : "hidden", minWidth: 0 }} data-testid={`parent-consent-tile-${member.id}`}>
               <Box
                 role="button"
                 tabIndex={0}
@@ -183,7 +190,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                 </Typography>
               </Box>
               <Collapse in={open} unmountOnExit>
-                <Stack spacing={2} sx={{ px: 2.5, pb: 2.5 }}>
+                <Stack spacing={2} sx={{ px: experience === "redesigned" ? { xs: 1, sm: 2.5 } : 2.5, pb: 2.5, minWidth: 0 }}>
                   {memberRecords.map((record) => (
                     <Box key={record.id}>
                       <Alert severity={record.updatedByParent ? "success" : "info"} sx={{ mb: 1.5 }}>
@@ -191,7 +198,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                           ? `This form was last updated by a parent on ${formatDate(record.parentUpdatedAt || record.updatedAt)}.`
                           : "This linked form has not yet been updated through the Parent Portal."}
                       </Alert>
-                      <ParentConsentEditor consent={record} onSaved={handleSaved} />
+                      <ParentConsentEditor member={member} redesigned={experience === "redesigned"} consent={record} onSaved={handleSaved} />
                     </Box>
                   ))}
                   {draft && (
@@ -199,7 +206,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                       <Alert severity="info" sx={{ mb: 1.5 }}>
                         No consent is on file for this child yet. Complete the form below and save it to create the linked consent record.
                       </Alert>
-                      <ParentConsentEditor consent={draft} onSaved={handleSaved} />
+                      <ParentConsentEditor member={member} redesigned={experience === "redesigned"} consent={draft} onSaved={handleSaved} />
                     </Box>
                   )}
                 </Stack>

@@ -17,6 +17,7 @@ import { PublicSiteContentProvider } from "./components/PublicSiteContentProvide
 import RecordBackNavigationBridge from "./components/RecordBackNavigationBridge";
 import RouteScrollManager from "./components/RouteScrollManager";
 import TransientOverlayBackDismissBridge from "./components/TransientOverlayBackDismissBridge";
+import ParentConsentDraftGuard from "./components/parent/ParentConsentDraftGuard";
 import ThemeExperienceProvider from "./theme/ThemeExperienceProvider";
 import { loadWeeklySectionTracker } from "./navigation/leaderRoutePreloads";
 
@@ -100,7 +101,7 @@ function protectedSuperAdminRoute(element: ReactNode) { return protectedRoute(<P
 
 export default function App() {
   return (
-    <PublicSiteContentProvider><AdminAuthProvider><CalendarAccessProvider><ThemeExperienceProvider>
+    <PublicSiteContentProvider><AdminAuthProvider><CalendarAccessProvider><ThemeExperienceProvider><ParentConsentDraftGuard>
       <RouteScrollManager /><DropdownBackgroundScrollLockBridge /><TransientOverlayBackDismissBridge /><RecordBackNavigationBridge /><LeaderRecordRoutePreloader /><MemberCardNavigation /><ReportDownloadExperience />
       <Routes><Route element={<Layout />}>
         <Route path="/" element={<Home />} />
@@ -186,6 +187,6 @@ export default function App() {
         <Route path="/leader/settings" element={protectedSettingsRoute(<SiteSettings />)} />
         <Route path="/leader/system" element={protectedSuperAdminRoute(<SystemInformation />)} />
       </Route></Routes>
-    </ThemeExperienceProvider></CalendarAccessProvider></AdminAuthProvider></PublicSiteContentProvider>
+    </ParentConsentDraftGuard></ThemeExperienceProvider></CalendarAccessProvider></AdminAuthProvider></PublicSiteContentProvider>
   );
 }
