@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { scheduleFixtureDb } from "./support/schedule-fixtures";
-import { acquireParentConsentSettingLock, setParentConsentEnabled, setParentConsentEditorRedesign } from "./helpers/parent-consent-setting";
+import { acquireParentConsentSettingLock, setParentConsentEnabled, setParentConsentEditorRedesign, setParentConsentSectionRedesign } from "./helpers/parent-consent-setting";
 
 const parentEmail = process.env.E2E_PARENT_EMAIL;
 const password = process.env.E2E_TEST_USER_PASSWORD;
@@ -12,9 +12,11 @@ test("redesigned consent disclosures retain drafts and guard record closure and 
     const release = await acquireParentConsentSettingLock();
     let previousEnabled: boolean | undefined;
     let previousRedesign: boolean | undefined;
+    let previousSection: boolean | undefined;
     try {
         previousEnabled = await setParentConsentEnabled(browser, true);
         previousRedesign = await setParentConsentEditorRedesign(browser, true);
+        previousSection = await setParentConsentSectionRedesign(browser, false);
         await page.goto("/parent?child=TEST_member_beaver_01");
         await page.getByLabel("Email").fill(parentEmail!);
         await page.getByLabel("Password").fill(password!);
@@ -25,13 +27,32 @@ test("redesigned consent disclosures retain drafts and guard record closure and 
         await menu.getByRole("link", { name: "Consent & Medical" }).click();
         await expect(page).toHaveURL(/#parent-medical-consent$/);
         const tile = page.getByTestId("parent-consent-tile-TEST_member_beaver_01");
-        await tile.getByRole("button", { name: /Review consent for|Complete consent for/ }).click();
+        await expect(page.getByTestId("parent-consent-search")).toBeVisible();
+        await expect(tile.getByRole("button", { name: /Review consent for|Complete consent for/ })).toBeVisible();
+        await setParentConsentSectionRedesign(browser, true);
+        await expect(page.getByTestId("parent-consent-search")).toHaveCount(0);
+        await expect(tile).toBeVisible();
+        const grid = await page.getByTestId("parent-consent-tiles").boundingBox();
+        const card = await tile.boundingBox();
+        expect(card!.width).toBeGreaterThanOrEqual(grid!.width - 1);
+        const action = tile.getByRole("button", { name: /Review or update consent for|Complete consent for/ });
+        expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await testInfo.attach("SW-503-summary-" + testInfo.project.name, { body: await tile.screenshot(), contentType: "image/png" });
+        if (testInfo.project.name === "mobile-chromium") {
+            await page.setViewportSize({ width: 390, height: 844 });
+            await expect(action).toBeVisible();
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+            await testInfo.attach("SW-503-summary-390px", { body: await tile.screenshot(), contentType: "image/png" });
+            await page.setViewportSize({ width: 320, height: 720 });
+        }
+        await action.click();
         const period = tile.getByRole("button", { name: "Consent period", exact: true });
         const medical = tile.getByRole("button", { name: "Medical information", exact: true });
         const medication = tile.getByRole("button", { name: "Medication management", exact: true });
         const gp = tile.getByRole("button", { name: "GP details", exact: true });
         const contacts = tile.getByRole("button", { name: "Parent & emergency contacts", exact: true });
         await expect(period).toHaveAttribute("aria-expanded", "true");
+        await testInfo.attach("SW-503-editor-" + testInfo.project.name, { body: await tile.screenshot(), contentType: "image/png" });
         for (const panel of [medical, medication, gp, contacts]) {
             await expect(panel).toHaveAttribute("aria-expanded", "false");
             expect((await panel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -46,7 +67,7 @@ test("redesigned consent disclosures retain drafts and guard record closure and 
         await gp.click();
         await expect(name).toHaveValue("Synthetic unsaved GP draft");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-        await tile.getByRole("button", { name: /Close consent for/ }).click();
+        await tile.getByRole("button", { name: /Close form for/ }).click();
         const dialog = page.getByRole("dialog", { name: "Unsaved consent changes" });
         await expect(dialog).toBeVisible();
         await dialog.getByRole("button", { name: "Stay", exact: true }).click();
@@ -63,6 +84,7 @@ test("redesigned consent disclosures retain drafts and guard record closure and 
         await expect(tile.getByText("No unsaved changes", { exact: true })).toBeVisible();
     } finally {
         try {
+            if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
             if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
             if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
         } finally { await release(); }
@@ -77,15 +99,17 @@ test("redesigned medication and child switching validate collapsed fields and pe
     const release = await acquireParentConsentSettingLock();
     let previousEnabled: boolean | undefined;
     let previousRedesign: boolean | undefined;
+    let previousSection: boolean | undefined;
     try {
         previousEnabled = await setParentConsentEnabled(browser, true);
         previousRedesign = await setParentConsentEditorRedesign(browser, true);
+        previousSection = await setParentConsentSectionRedesign(browser, true);
         await page.goto("/parent?child=TEST_member_beaver_01#parent-medical-consent");
         await page.getByLabel("Email").fill(parentEmail!);
         await page.getByLabel("Password").fill(password!);
         await page.getByRole("button", { name: "Sign In" }).click();
         const tile = page.getByTestId("parent-consent-tile-TEST_member_beaver_01");
-        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await tile.getByRole("button", { name: /Review or update consent for/ }).click();
         const medication = tile.getByRole("button", { name: "Medication management", exact: true });
         await medication.click();
         const enabled = tile.getByRole("checkbox", { name: /This member requires medication management/ });
@@ -143,7 +167,7 @@ test("redesigned medication and child switching validate collapsed fields and pe
         await child.click();
         await page.getByRole("option", { name: /Riley Nolan/ }).click();
         await expect(page).toHaveURL(/child=TEST_member_beaver_01/);
-        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await tile.getByRole("button", { name: /Review or update consent for/ }).click();
         await gp.click();
         await expect(name).toHaveValue("Synthetic redesigned GP");
         // Restore the shared synthetic fixture and verify a reloaded record.
@@ -151,11 +175,12 @@ test("redesigned medication and child switching validate collapsed fields and pe
         await save.click();
         await expect(tile.getByRole("alert").filter({ hasText: "Consent and medical details updated successfully." })).toBeVisible();
         await page.reload();
-        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await tile.getByRole("button", { name: /Review or update consent for/ }).click();
         await gp.click();
         await expect(name).toHaveValue(originalName);
     } finally {
         try {
+            if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
             if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
             if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
         } finally { await release(); }
@@ -173,10 +198,12 @@ test("redesigned new linked consent refreshes tasks and persists on reload", asy
     const release = await acquireParentConsentSettingLock();
     let previousEnabled: boolean | undefined;
     let previousRedesign: boolean | undefined;
+    let previousSection: boolean | undefined;
     let restoreRecords: (() => Promise<void>) | undefined;
     try {
         previousEnabled = await setParentConsentEnabled(browser, true);
         previousRedesign = await setParentConsentEditorRedesign(browser, true);
+        previousSection = await setParentConsentSectionRedesign(browser, true);
         // Keep the legacy creation journey intact regardless of test/project ordering.
         const original = (await records.get()).docs;
         restoreRecords = async () => {
@@ -231,7 +258,7 @@ test("redesigned new linked consent refreshes tasks and persists on reload", asy
         });
         await page.reload();
         await expect(count).toHaveText("0");
-        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await tile.getByRole("button", { name: /Review or update consent for/ }).click();
         await gp.click();
         await expect(gpName).toHaveValue("Dr Synthetic");
 
@@ -241,7 +268,8 @@ test("redesigned new linked consent refreshes tasks and persists on reload", asy
             await restoreRecords?.();
         } finally {
             try {
-                if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
+                if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
+            if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
                 if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
             } finally { await release(); }
         }
@@ -257,10 +285,12 @@ test("redesigned consent retains a failed edit and permits explicit retry", asyn
     const release = await acquireParentConsentSettingLock();
     let previousEnabled: boolean | undefined;
     let previousRedesign: boolean | undefined;
+    let previousSection: boolean | undefined;
     let restoreRecord: (() => Promise<unknown>) | undefined;
     try {
         previousEnabled = await setParentConsentEnabled(browser, true);
         previousRedesign = await setParentConsentEditorRedesign(browser, true);
+        previousSection = await setParentConsentSectionRedesign(browser, true);
         const original = (await ref.get()).data();
         expect(original).toBeDefined();
         restoreRecord = () => ref.set(original!);
@@ -269,7 +299,7 @@ test("redesigned consent retains a failed edit and permits explicit retry", asyn
         await page.getByLabel("Password").fill(password!);
         await page.getByRole("button", { name: "Sign In" }).click();
         const tile = page.getByTestId("parent-consent-tile-TEST_member_beaver_01");
-        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await tile.getByRole("button", { name: /Review or update consent for/ }).click();
         const gp = tile.getByRole("button", { name: "GP details", exact: true });
         await gp.click();
         const gpName = tile.getByLabel("GP name", { exact: true });
@@ -289,7 +319,7 @@ test("redesigned consent retains a failed edit and permits explicit retry", asyn
         await expect(tile.getByText("No unsaved changes", { exact: true })).toBeVisible();
         expect((await ref.get()).get("gpName")).toBe("Dr Synthetic retry");
         await page.reload();
-        await tile.getByRole("button", { name: /Review consent for/ }).click();
+        await tile.getByRole("button", { name: /Review or update consent for/ }).click();
         await gp.click();
         await expect(gpName).toHaveValue("Dr Synthetic retry");
     } finally {
@@ -297,7 +327,8 @@ test("redesigned consent retains a failed edit and permits explicit retry", asyn
             await restoreRecord?.();
         } finally {
             try {
-                if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
+                if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
+            if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
                 if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
             } finally { await release(); }
         }

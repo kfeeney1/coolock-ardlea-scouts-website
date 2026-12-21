@@ -10,7 +10,8 @@ const experienceLabels = {
   eventEditExperience: { label: "Edit Event", switchLabel: "Redesigned Edit Event" },
   eventRecordExperience: { label: "Event Record", switchLabel: "Redesigned Event Record" },
   parentAccessExperience: { label: "Parent Access Management", switchLabel: "Redesigned Parent Access Management" },
-  parentConsentEditorExperience: { label: "Parent Consent Editor", switchLabel: "Redesigned Parent Consent Editor" }
+  parentConsentEditorExperience: { label: "Parent Consent Editor", switchLabel: "Redesigned Parent Consent Editor" },
+  parentConsentSectionExperience: { label: "Parent Consent Section", switchLabel: "Redesigned Parent Consent Section" }
 } satisfies Record<ConfigurableExperience, { label: string; switchLabel: string }>;
 
 export default function AttendanceExperienceSettings({ experience = "attendanceExperience" }: { experience?: ConfigurableExperience }) {

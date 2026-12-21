@@ -1,7 +1,7 @@
 import { formatSiteDateTime } from "../../services/siteDateFormat";
 import { reportApplicationError } from "../../services/applicationErrors.ts";
-import { Alert, Box, Chip, Collapse, Paper, Stack, TextField, Typography } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Box, Button, Chip, Collapse, Paper, Stack, TextField, Typography } from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   OperationalEmptyState,
   OperationalErrorState,
@@ -11,6 +11,8 @@ import {
 } from "../admin/OperationalStates";
 import { useParentConsentDraftGuard } from "./ParentConsentDraftGuard";
 import ParentConsentEditor from "./ParentConsentEditor";
+import ParentConsentSummary from "./ParentConsentSummary";
+import { consentSearchEnabled } from "./parentConsentSectionLogic.ts";
 import { useExperienceVersion } from "../../hooks/useAttendanceExperience";
 import { classifyFirestoreFailure, firestoreFailureMessage } from "../../services/firestoreErrors";
 import { createParentConsentDraft, loadLinkedMembers, loadParentConsents } from "../../services/parentConsent";
@@ -26,6 +28,11 @@ function formatDate(date: Date | null): string {
 export default function ParentConsentSection({ memberIds, onSaved }: Props) {
   const guard = useParentConsentDraftGuard();
   const experience = useExperienceVersion("parentConsentEditorExperience");
+  const sectionExperience = useExperienceVersion("parentConsentSectionExperience");
+  const redesigned = sectionExperience === "redesigned";
+  const showSearch = consentSearchEnabled(redesigned, memberIds.length);
+  const requestSequence = useRef(0);
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
   const [records, setRecords] = useState<ParentConsentRecord[]>([]);
   const [members, setMembers] = useState<ParentLinkedMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +47,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
 
   const load = useCallback(async () => {
     const requestedMemberIds = memberIdsKey ? memberIdsKey.split("\u0000") : [];
+    const request = ++requestSequence.current;
     setLoading(true);
     setLoadError(null);
     try {
@@ -47,21 +55,42 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
         loadParentConsents(requestedMemberIds),
         loadLinkedMembers(requestedMemberIds)
       ]);
-      setRecords(loadedRecords);
-      setMembers(loadedMembers);
+      if (request !== requestSequence.current) return false;
+      setRecords(loadedRecords.filter(record => requestedMemberIds.includes(record.memberId)));
+      setMembers(loadedMembers.filter(member => requestedMemberIds.includes(member.id)));
+      setLoadedScope(memberIdsKey);
+      return true;
     } catch (error) {
       reportApplicationError(error, { area: "ParentConsentSection", operation: "Unable to load linked parent consent records" });
-      setLoadError(error);
+      if (request === requestSequence.current) {
+        if (classifyFirestoreFailure(error) === "permission") {
+          setMembers([]);
+          setRecords([]);
+          setOpenMemberId("");
+        }
+        setLoadError(error);
+        setLoadedScope(memberIdsKey);
+      }
+      return false;
     } finally {
-      setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
   }, [memberIdsKey]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    setMembers([]);
+    setRecords([]);
+    setOpenMemberId("");
+    setSearch("");
+    setSaveMessage("");
+    void load();
+    return () => { requestSequence.current += 1; };
+  }, [load]);
 
   const handleSaved = async () => {
     setSaveMessage("Consent and medical details updated successfully.");
-    await Promise.all([load(), Promise.resolve(onSaved?.())]);
+    const [refreshed] = await Promise.all([load(), Promise.resolve(onSaved?.())]);
+    if (!refreshed) throw new Error("Unable to refresh consent records.");
   };
 
   const recordsByMember = useMemo(() => {
@@ -71,19 +100,19 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
   }, [records]);
 
   const visibleMembers = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = showSearch ? search.trim().toLowerCase() : "";
     return query
       ? members.filter((member) => [member.displayName, member.section].join(" ").toLowerCase().includes(query))
       : members;
-  }, [members, search]);
+  }, [members, search, showSearch]);
 
   // Keep an open consent editor mounted during background refreshes. Replacing the
   // entire section with a spinner loses in-progress edits and the Save action.
-  if (experience === null || (loading && members.length === 0)) {
+  if (experience === null || sectionExperience === null || loadedScope !== memberIdsKey || (loading && members.length === 0)) {
     return <OperationalLoading minHeight={160} label="Loading linked consent and medical forms" />;
   }
 
-  if (loadError) {
+  if (loadError && (members.length === 0 || classifyFirestoreFailure(loadError) === "permission")) {
     const message = firestoreFailureMessage(loadError, "Unable to load the linked consent and medical forms.");
     if (classifyFirestoreFailure(loadError) === "permission") {
       return (
@@ -120,7 +149,9 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
   return (
     <Stack spacing={3}>
       {saveMessage && <Alert severity="success">{saveMessage}</Alert>}
-      <Typography color="text.secondary">
+      {loadError && <Alert severity="error" action={<Button color="inherit" sx={{ minHeight: 44 }} onClick={() => void load()}>Retry</Button>}>Unable to refresh the consent forms. Your open form has been retained.</Alert>}
+      {loading && <Typography role="status" variant="body2" color="text.secondary">Refreshing consent forms…</Typography>}
+      {showSearch && <><Typography color="text.secondary">
         Find a linked child and select their record to complete or update consent and medical details. Identity and leader-only fields remain locked.
       </Typography>
       <TextField
@@ -133,9 +164,9 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
       />
       <Typography variant="body2" color="text.secondary" role="status" aria-live="polite">
         Showing {visibleMembers.length} of {members.length} linked child{members.length === 1 ? "" : "ren"}.
-      </Typography>
+      </Typography></>}
       <Box
-        sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)" }, gap: 2 }}
+        sx={{ display: "grid", gridTemplateColumns: redesigned ? "minmax(0, 1fr)" : { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}
         data-testid="parent-consent-tiles"
       >
         {visibleMembers.map((member) => {
@@ -152,8 +183,8 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
           };
 
           return (
-            <Paper key={member.id} variant="outlined" sx={{ overflow: experience === "redesigned" ? "visible" : "hidden", minWidth: 0 }} data-testid={`parent-consent-tile-${member.id}`}>
-              <Box
+            <Paper key={member.id} variant="outlined" sx={{ overflow: redesigned || experience === "redesigned" ? "visible" : "hidden", minWidth: 0 }} data-testid={`parent-consent-tile-${member.id}`}>
+              {redesigned ? <ParentConsentSummary member={member} recordCount={memberRecords.length} latest={latest} open={open} onToggle={toggle} /> : <Box
                 role="button"
                 tabIndex={0}
                 aria-expanded={open}
@@ -188,9 +219,9 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
                         : "Linked consent found. Select this child to review or update it.")
                     : "No consent is on file yet. Select this child to complete the consent form."}
                 </Typography>
-              </Box>
-              <Collapse in={open} unmountOnExit>
-                <Stack spacing={2} sx={{ px: experience === "redesigned" ? { xs: 1, sm: 2.5 } : 2.5, pb: 2.5, minWidth: 0 }}>
+              </Box>}
+              <Collapse id={`parent-consent-editor-${member.id}`} in={open} unmountOnExit>
+                <Stack spacing={2} sx={{ px: redesigned || experience === "redesigned" ? { xs: 1, sm: 2.5 } : 2.5, pb: 2.5, pt: redesigned ? 2 : 0, borderTop: redesigned ? 1 : 0, borderColor: "divider", minWidth: 0 }}>
                   {memberRecords.map((record) => (
                     <Box key={record.id}>
                       <Alert severity={record.updatedByParent ? "success" : "info"} sx={{ mb: 1.5 }}>
@@ -215,6 +246,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
           );
         })}
       </Box>
+      {redesigned && <Typography variant="body2" color="text.secondary">Child identity and leader-only fields are read-only.</Typography>}
       {visibleMembers.length === 0 && (
         <OperationalEmptyState title="No matching linked children">
           No linked children match that search.
