@@ -106,32 +106,34 @@ export function useParentLinkedChild(account: ParentAccount | null) {
         if (!location.hash || !account || account.status !== "approved" || linkedChildren.length === 0) return;
         const targetId = decodeURIComponent(location.hash.slice(1));
         let stoppedByUser = false;
-        let settleTimer = 0;
         let timeout = 0;
         let frame = 0;
         const stopFollowingUserInteraction = () => {
             stoppedByUser = true;
             observer.disconnect();
-            window.clearTimeout(settleTimer);
             window.clearTimeout(timeout);
             window.cancelAnimationFrame(frame);
         };
         const scrollToTarget = () => {
             if (stoppedByUser) return;
             document.getElementById(targetId)?.scrollIntoView({ behavior: "instant", block: "start" });
-            window.clearTimeout(settleTimer);
-            settleTimer = window.setTimeout(() => observer.disconnect(), 750);
         };
         const observer = new ResizeObserver(scrollToTarget);
         const interactionEvents = ["pointerdown", "touchstart", "wheel", "keydown"] as const;
         interactionEvents.forEach((eventName) => window.addEventListener(eventName, stopFollowingUserInteraction, true));
-        if (portalContentRef.current) observer.observe(portalContentRef.current);
+        // Observe independent sections as well as the shell: loading content
+        // above the destination can shift its position without changing the
+        // total shell height. Follow until the existing bounded window ends or
+        // the parent starts interacting, not just the first quiet interval.
+        if (portalContentRef.current) {
+            observer.observe(portalContentRef.current);
+            for (const section of Array.from(portalContentRef.current.children)) observer.observe(section);
+        }
         frame = window.requestAnimationFrame(() => window.requestAnimationFrame(scrollToTarget));
         timeout = window.setTimeout(() => observer.disconnect(), 4_000);
         return () => {
             interactionEvents.forEach((eventName) => window.removeEventListener(eventName, stopFollowingUserInteraction, true));
             window.cancelAnimationFrame(frame);
-            window.clearTimeout(settleTimer);
             window.clearTimeout(timeout);
             observer.disconnect();
         };
