@@ -184,8 +184,8 @@ test("section lists expose unlinked youth consent and Scouter forms within scope
 
 test("SW-657 consent section experience is readable when signed in and writable only by Super Admin", async () => {
   await seed([
-    ["adminUsers/super-settings", { active: true, role: "super-admin", sections: [] }],
-    ["adminUsers/ordinary-settings", { active: true, role: "admin", sections: [] }]
+    ["adminUsers/super-settings", { active: true, role: "super-admin", sections: ["Group"] }],
+    ["adminUsers/ordinary-settings", { active: true, role: "admin", sections: ["Group"] }]
   ]);
   const path = "siteSettings/parentConsentSectionExperience";
   const superDb = testEnv.authenticatedContext("super-settings").firestore();
