@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { scheduleFixtureDb } from "./support/schedule-fixtures";
-import { acquireParentConsentSettingLock, setParentConsentEnabled, setParentConsentEditorRedesign, setParentConsentSectionRedesign } from "./helpers/parent-consent-setting";
+import { acquireParentConsentSettingLock, setParentConsentSectionRedesign, withParentConsentSettings } from "./helpers/parent-consent-setting";
 
 const parentEmail = process.env.E2E_PARENT_EMAIL;
 const password = process.env.E2E_TEST_USER_PASSWORD;
@@ -14,9 +14,11 @@ test("redesigned consent disclosures retain drafts and guard record closure and 
     let previousRedesign: boolean | undefined;
     let previousSection: boolean | undefined;
     try {
-        previousEnabled = await setParentConsentEnabled(browser, true);
-        previousRedesign = await setParentConsentEditorRedesign(browser, true);
-        previousSection = await setParentConsentSectionRedesign(browser, false);
+        await withParentConsentSettings(browser, async set => {
+            previousEnabled = await set("enabled", true);
+            previousRedesign = await set("editor", true);
+            previousSection = await set("section", false);
+        });
         await page.goto("/parent?child=TEST_member_beaver_01");
         await page.getByLabel("Email").fill(parentEmail!);
         await page.getByLabel("Password").fill(password!);
@@ -84,9 +86,13 @@ test("redesigned consent disclosures retain drafts and guard record closure and 
         await expect(tile.getByText("No unsaved changes", { exact: true })).toBeVisible();
     } finally {
         try {
-            if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
-            if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
-            if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
+            if (previousSection !== undefined || previousRedesign !== undefined || previousEnabled !== undefined) {
+                await withParentConsentSettings(browser, async set => {
+                    if (previousSection !== undefined) await set("section", previousSection);
+                    if (previousRedesign !== undefined) await set("editor", previousRedesign);
+                    if (previousEnabled !== undefined) await set("enabled", previousEnabled);
+                });
+            }
         } finally { await release(); }
     }
 });
@@ -101,9 +107,11 @@ test("redesigned medication and child switching validate collapsed fields and pe
     let previousRedesign: boolean | undefined;
     let previousSection: boolean | undefined;
     try {
-        previousEnabled = await setParentConsentEnabled(browser, true);
-        previousRedesign = await setParentConsentEditorRedesign(browser, true);
-        previousSection = await setParentConsentSectionRedesign(browser, true);
+        await withParentConsentSettings(browser, async set => {
+            previousEnabled = await set("enabled", true);
+            previousRedesign = await set("editor", true);
+            previousSection = await set("section", true);
+        });
         await page.goto("/parent?child=TEST_member_beaver_01#parent-medical-consent");
         await page.getByLabel("Email").fill(parentEmail!);
         await page.getByLabel("Password").fill(password!);
@@ -180,9 +188,13 @@ test("redesigned medication and child switching validate collapsed fields and pe
         await expect(name).toHaveValue(originalName);
     } finally {
         try {
-            if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
-            if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
-            if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
+            if (previousSection !== undefined || previousRedesign !== undefined || previousEnabled !== undefined) {
+                await withParentConsentSettings(browser, async set => {
+                    if (previousSection !== undefined) await set("section", previousSection);
+                    if (previousRedesign !== undefined) await set("editor", previousRedesign);
+                    if (previousEnabled !== undefined) await set("enabled", previousEnabled);
+                });
+            }
         } finally { await release(); }
     }
 });
@@ -201,9 +213,11 @@ test("redesigned new linked consent refreshes tasks and persists on reload", asy
     let previousSection: boolean | undefined;
     let restoreRecords: (() => Promise<void>) | undefined;
     try {
-        previousEnabled = await setParentConsentEnabled(browser, true);
-        previousRedesign = await setParentConsentEditorRedesign(browser, true);
-        previousSection = await setParentConsentSectionRedesign(browser, true);
+        await withParentConsentSettings(browser, async set => {
+            previousEnabled = await set("enabled", true);
+            previousRedesign = await set("editor", true);
+            previousSection = await set("section", true);
+        });
         // Keep the legacy creation journey intact regardless of test/project ordering.
         const original = (await records.get()).docs;
         restoreRecords = async () => {
@@ -268,9 +282,13 @@ test("redesigned new linked consent refreshes tasks and persists on reload", asy
             await restoreRecords?.();
         } finally {
             try {
-                if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
-            if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
-                if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
+                if (previousSection !== undefined || previousRedesign !== undefined || previousEnabled !== undefined) {
+                    await withParentConsentSettings(browser, async set => {
+                        if (previousSection !== undefined) await set("section", previousSection);
+                        if (previousRedesign !== undefined) await set("editor", previousRedesign);
+                        if (previousEnabled !== undefined) await set("enabled", previousEnabled);
+                    });
+                }
             } finally { await release(); }
         }
     }
@@ -288,9 +306,11 @@ test("redesigned consent retains a failed edit and permits explicit retry", asyn
     let previousSection: boolean | undefined;
     let restoreRecord: (() => Promise<unknown>) | undefined;
     try {
-        previousEnabled = await setParentConsentEnabled(browser, true);
-        previousRedesign = await setParentConsentEditorRedesign(browser, true);
-        previousSection = await setParentConsentSectionRedesign(browser, true);
+        await withParentConsentSettings(browser, async set => {
+            previousEnabled = await set("enabled", true);
+            previousRedesign = await set("editor", true);
+            previousSection = await set("section", true);
+        });
         const original = (await ref.get()).data();
         expect(original).toBeDefined();
         restoreRecord = () => ref.set(original!);
@@ -327,9 +347,13 @@ test("redesigned consent retains a failed edit and permits explicit retry", asyn
             await restoreRecord?.();
         } finally {
             try {
-                if (previousSection !== undefined) await setParentConsentSectionRedesign(browser, previousSection);
-            if (previousRedesign !== undefined) await setParentConsentEditorRedesign(browser, previousRedesign);
-                if (previousEnabled !== undefined) await setParentConsentEnabled(browser, previousEnabled);
+                if (previousSection !== undefined || previousRedesign !== undefined || previousEnabled !== undefined) {
+                    await withParentConsentSettings(browser, async set => {
+                        if (previousSection !== undefined) await set("section", previousSection);
+                        if (previousRedesign !== undefined) await set("editor", previousRedesign);
+                        if (previousEnabled !== undefined) await set("enabled", previousEnabled);
+                    });
+                }
             } finally { await release(); }
         }
     }
