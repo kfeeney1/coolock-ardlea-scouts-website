@@ -149,7 +149,7 @@ export default function ParentConsentSection({ memberIds, onSaved }: Props) {
   return (
     <Stack spacing={3}>
       {saveMessage && <Alert severity="success">{saveMessage}</Alert>}
-      {loadError && <Alert severity="error" action={<Button color="inherit" sx={{ minHeight: 44 }} onClick={() => void load()}>Retry</Button>}>Unable to refresh the consent forms. Your open form has been retained.</Alert>}
+      {Boolean(loadError) && <Alert severity="error" action={<Button color="inherit" sx={{ minHeight: 44 }} onClick={() => void load()}>Retry</Button>}>Unable to refresh the consent forms. Your open form has been retained.</Alert>}
       {loading && <Typography role="status" variant="body2" color="text.secondary">Refreshing consent forms…</Typography>}
       {showSearch && <><Typography color="text.secondary">
         Find a linked child and select their record to complete or update consent and medical details. Identity and leader-only fields remain locked.

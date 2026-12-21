@@ -22,7 +22,7 @@ export default function ParentConsentSummary({ member, recordCount, latest, open
     alignItems: "center", gap: 2, p: { xs: 1.5, sm: 2.25 },
     borderLeft: 4, borderColor: "secondary.main", borderRadius: 1, minWidth: 0
   }}>
-    <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ minWidth: 0 }}>
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start", minWidth: 0 }}>
       <Box aria-hidden="true" sx={{ flexShrink: 0, display: "grid", placeItems: "center", width: { xs: 36, sm: 44 }, height: { xs: 36, sm: 44 }, borderRadius: 2, color: "secondary.main", bgcolor: "action.selected" }}>
         <DescriptionOutlinedIcon />
       </Box>
