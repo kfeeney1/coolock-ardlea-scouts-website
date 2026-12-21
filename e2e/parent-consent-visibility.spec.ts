@@ -76,6 +76,23 @@ test("Superuser controls Parent Portal Consent and Medical Consent entry points"
     await expect(parentPage.getByRole("heading", { name: "Consent & Medical Forms" })).toBeInViewport();
     await expect(parentPage.getByTestId("parent-consent-tile-TEST_member_beaver_01")).toBeVisible();
 
+    // A pointer activation must survive a layout shift between down and up,
+    // such as Things to Do expanding when its asynchronous data arrives.
+    // The existing viewport assertion above is deliberately retained.
+    await parentPage.evaluate(() => {
+      const menu = document.querySelector('[aria-label="Parent Portal sections"]');
+      const earlierSection = document.getElementById("parent-things-to-do");
+      if (!menu || !earlierSection) throw new Error("Parent portal navigation not mounted");
+      menu.addEventListener("pointerdown", () => { earlierSection.style.paddingTop = "240px"; }, { once: true });
+    });
+    await consentLink.click();
+    await expect(parentPage.locator("#parent-things-to-do")).toHaveCSS("padding-top", "240px");
+    await expect(parentPage.getByRole("heading", { name: "Consent & Medical Forms" })).toBeInViewport();
+    await parentPage.evaluate(() => {
+      const earlierSection = document.getElementById("parent-things-to-do");
+      if (earlierSection) earlierSection.style.paddingTop = "";
+    });
+
     // A separate browser context reads the persisted projection from the server.
     const freshContext = await browser.newContext({ baseURL });
     const freshPage = await freshContext.newPage();

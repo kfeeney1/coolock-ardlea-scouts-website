@@ -76,6 +76,15 @@ export default function ParentPortalSections({
         key={id}
         component={Link}
         to={`/parent?child=${encodeURIComponent(selectedChild?.id || "")}#${id}`}
+        onPointerDown={(event) => {
+          // A loading card above the menu can resize between pointer down and
+          // up. Keep the primary mouse activation on the link the parent
+          // pressed, even if the link moves. Touch already captures implicitly.
+          if (event.pointerType === "mouse" && event.isPrimary && event.button === 0 &&
+              !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }
+        }}
         onClick={(event) => {
           if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.altKey && !event.ctrlKey && !event.shiftKey) {
             if (guard?.hasDrafts()) {

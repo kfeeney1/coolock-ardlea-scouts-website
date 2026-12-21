@@ -181,3 +181,21 @@ test("section lists expose unlinked youth consent and Scouter forms within scope
     await assertFails(getDocs(sectionQuery(beavers, field, value)));
   }
 });
+
+test("SW-657 consent section experience is readable when signed in and writable only by Super Admin", async () => {
+  await seed([
+    ["adminUsers/super-settings", { active: true, role: "super-admin", sections: ["Group"] }],
+    ["adminUsers/ordinary-settings", { active: true, role: "admin", sections: ["Group"] }]
+  ]);
+  const path = "siteSettings/parentConsentSectionExperience";
+  const superDb = testEnv.authenticatedContext("super-settings").firestore();
+  const ordinaryDb = testEnv.authenticatedContext("ordinary-settings").firestore();
+  const parentDb = testEnv.authenticatedContext("parent-settings").firestore();
+  await assertSucceeds(setDoc(doc(superDb, path), { version: "redesigned", updatedAt: serverTimestamp(), updatedBy: "super-settings" }));
+  await assertSucceeds(getDoc(doc(parentDb, path)));
+  await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), path)));
+  await assertFails(setDoc(doc(parentDb, path), { version: "existing", updatedAt: serverTimestamp(), updatedBy: "parent-settings" }));
+  await assertFails(setDoc(doc(ordinaryDb, path), { version: "existing", updatedAt: serverTimestamp(), updatedBy: "ordinary-settings" }));
+  await assertFails(setDoc(doc(superDb, path), { version: "invalid", updatedAt: serverTimestamp(), updatedBy: "super-settings" }));
+  await assertSucceeds(setDoc(doc(superDb, path), { version: "existing", updatedAt: serverTimestamp(), updatedBy: "super-settings" }));
+});
