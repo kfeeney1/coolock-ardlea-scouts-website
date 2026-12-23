@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { waitForTransientOverlayHistory } from "./helpers/transientOverlayHistory";
 
 type Credentials = { email: string; password: string };
 
@@ -140,6 +141,10 @@ test("equipment store filters retain their viewport when applied, changed and cl
   await assertStoreFilterVisible();
 
   await selectStore(storeNames[1]);
+  await page.getByRole("button", { name: "Show archived" }).click();
+  await waitForTransientOverlayHistory(page);
+  await expect.poll(() => new URL(page.url()).searchParams.get("store")).toBe(storeNames[1]);
+  await expect.poll(() => new URL(page.url()).searchParams.get("archived")).toBe("1");
   await selectStore("All Stores");
   await expect.poll(() => new URL(page.url()).searchParams.has("store")).toBe(false);
   await assertStoreFilterVisible();

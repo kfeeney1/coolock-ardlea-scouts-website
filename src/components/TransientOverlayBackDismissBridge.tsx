@@ -91,7 +91,7 @@ export default function TransientOverlayBackDismissBridge() {
         // replacement as departure cancels the pending POP
         // and strands the dropdown marker indefinitely.
         if (documentDeparturePending.current || (target && overlayNavigationLeavesSurface(
-          new URL(currentUrl.current, window.location.origin).href, target.href, navigationType
+          window.location.href, target.href, navigationType
         ))) {
           routeDeparturePending.current = true;
           cancelPendingClose();
@@ -131,13 +131,17 @@ export default function TransientOverlayBackDismissBridge() {
 
   useLayoutEffect(() => {
     if (previousUrl.current === routeUrl) return;
+    const samePage = previousUrl.current.split(/[?#]/, 1)[0] === location.pathname;
     previousUrl.current = routeUrl;
+    // Arming a popup may bring React Router's location up to date with a
+    // filter that already replaced the browser query. It is not a departure.
+    if (samePage && managedMarkers.length > previousMarkerCount.current) return;
     routeDeparturePending.current = true;
     if (pendingCloseTimer.current !== null) window.clearTimeout(pendingCloseTimer.current);
     pendingCloseTimer.current = null;
     pendingCloseFromMarkerCount.current = null;
     consumingClose.current = false;
-  }, [routeUrl]);
+  }, [routeUrl, location.pathname, managedMarkers.length]);
 
   useLayoutEffect(() => {
     const handlePopState = (event: PopStateEvent) => {
@@ -228,7 +232,7 @@ export default function TransientOverlayBackDismissBridge() {
       // Browser history updates synchronously: never duplicate an already
       // pushed marker just because location.state still describes its parent.
       if (hasBackDismissMarker(locationStateFromHistoryState(window.history.state), marker)) return;
-      navigate(`${location.pathname}${location.search}${location.hash}`, {
+      navigate(`${window.location.pathname}${window.location.search}${window.location.hash}`, {
         state: withBackDismissMarker(location.state, marker)
       });
       return;

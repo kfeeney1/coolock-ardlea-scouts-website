@@ -37,7 +37,7 @@ test("equipment manager sees the operational overview and can generate, open and
   await expect(page.getByRole("heading", { name: "Equipment & Stores" })).toBeVisible();
   const dashboard = page.getByTestId("equipment-operations-dashboard");
   await expect(dashboard.getByRole("heading", { name: "Equipment overview" })).toBeVisible();
-  await expect(dashboard.getByRole("heading", { name: "Recent activity" })).toBeVisible();
+  await expect(page.getByTestId("equipment-activity-disclosure").getByRole("heading", { name: "Recent activity" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Detailed inventory" })).toBeVisible();
   await expect(dashboard.getByText("A high-level view of stock health and the latest operational activity.", { exact: true })).toHaveCount(0);
   for (const filter of ["all", "available", "unavailable", "checked-out"]) {

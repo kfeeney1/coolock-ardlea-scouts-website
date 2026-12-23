@@ -12,7 +12,7 @@ import {
   Typography
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import EquipmentHubLayout from "../components/admin/EquipmentHubLayout";
 import EquipmentHistoryDialog from "../components/admin/EquipmentHistoryDialog";
 import EquipmentItemFormDialog, { EMPTY_EQUIPMENT_FORM } from "../components/admin/EquipmentItemFormDialog";
@@ -28,6 +28,7 @@ import type { EquipmentDashboardFilter } from "../components/admin/EquipmentOper
 import LeaderDashboardHeader from "../components/admin/LeaderDashboardHeader";
 import LeaderPageHeader from "../components/admin/LeaderPageHeader";
 import { useAdminAuth } from "../components/admin/AdminAuthProvider";
+import { useEquipmentInventorySearch } from "../components/admin/useEquipmentInventorySearch";
 import {
   addEquipmentOption,
   createEquipmentItem,
@@ -55,9 +56,7 @@ type InventoryStatusFilter = EquipmentDashboardFilter;
 export default function EquipmentManagement({ inventoryOnly = false }: { inventoryOnly?: boolean }) {
   const { adminProfile } = useAdminAuth();
   const canManage = canManageEquipment(adminProfile);
-  const [searchParams, setSearchParams] = useState(() => new URLSearchParams(window.location.search));
-  const [routeSearchParams, setRouteSearchParams] = useSearchParams();
-  const filterParamsRef = useRef(searchParams);
+  const { search: searchParams, current: filterParamsRef, replace: applyFilterParams, push: pushInventoryFilter } = useEquipmentInventorySearch();
   const [items, setItems] = useState<EquipmentItem[]>([]);
   const [loans, setLoans] = useState<EquipmentLoan[]>([]);
   const [incidents, setIncidents] = useState<EquipmentIncident[]>([]);
@@ -90,17 +89,6 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
   const navigationView = searchParams.get("view");
   const pageIdentity = inventoryOnly ? "qm-detailed-inventory" : navigationView === "quartermaster" ? "qm-equipment-stores" : navigationView === "group-operations" ? "group-equipment-stores" : "equipment-stores";
   const pageTitle = inventoryOnly ? "Detailed Inventory" : navigationView === "quartermaster" ? "Quartermaster / Bo’sun Equipment & Stores" : navigationView === "group-operations" ? "Group Operations — Equipment & Stores" : "Equipment & Stores";
-
-  const applyFilterParams = (next: URLSearchParams) => {
-    filterParamsRef.current = next;
-    setSearchParams(next);
-    const searchString = next.toString();
-    window.history.replaceState(
-      window.history.state,
-      "",
-      `${window.location.pathname}${searchString ? `?${searchString}` : ""}${window.location.hash}`
-    );
-  };
 
   const updateFilterParam = (key: string, value: string, defaultValue = "all") => {
     const next = new URLSearchParams(filterParamsRef.current);
@@ -136,19 +124,6 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
   };
 
   useEffect(() => { if (!inventoryOnly || canManage) void refresh(); }, [inventoryOnly, canManage]);
-  useEffect(() => {
-    const syncBrowserFilters = () => {
-      // A browser POP can overtake a pending React Router transition. The
-      // address bar remains authoritative even when location.search is unchanged.
-      const next = new URLSearchParams(window.location.search);
-      filterParamsRef.current = next;
-      setSearchParams(next);
-    };
-    syncBrowserFilters();
-    window.addEventListener("popstate", syncBrowserFilters);
-    return () => window.removeEventListener("popstate", syncBrowserFilters);
-  }, [routeSearchParams]);
-
   const categoryNames = useMemo(() => Array.from(new Set([
     ...DEFAULT_EQUIPMENT_CATEGORIES.filter((item) => item !== "Other"),
     ...categories.map((item) => item.name),
@@ -182,9 +157,7 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
     const next = new URLSearchParams(filterParamsRef.current);
     if (filter === "all") next.delete("status");
     else next.set("status", filter);
-    filterParamsRef.current = next;
-    setSearchParams(next);
-    setRouteSearchParams(next);
+    pushInventoryFilter(next);
     requestAnimationFrame(() => {
       inventoryHeadingRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
       inventoryHeadingRef.current?.focus({ preventScroll: true });

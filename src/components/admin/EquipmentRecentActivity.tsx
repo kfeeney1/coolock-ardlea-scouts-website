@@ -63,13 +63,11 @@ export default function EquipmentRecentActivity({ loans, incidents }: { loans: E
 
   return <Paper variant="outlined" component="details" open={wide} data-testid="equipment-activity-disclosure"
     sx={{ p: 2, minWidth: 0, "& summary": { cursor: "pointer", minHeight: 44, overflowWrap: "anywhere", "&:focus-visible": { outline: "3px solid", outlineColor: "primary.main", outlineOffset: 2 } } }}>
-    <Box component="summary" sx={{ "& > span": { verticalAlign: "middle" } }}>
-      <Box component="span" sx={{ display: "inline-flex", maxWidth: "90%" }}>
-        <Stack component="span" direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-          <Typography component="span" variant="h6" sx={{ fontWeight: 800 }}>Recent activity</Typography>
-          {openDamage.length > 0 && <Chip size="small" color="warning" label={`${openDamage.length} damage issue${openDamage.length === 1 ? "" : "s"} open`} />}
-        </Stack>
-      </Box>
+    <Box component="summary">
+      <Typography component="h2" variant="h6" sx={{ display: "inline-flex", maxWidth: "90%", flexWrap: "wrap", alignItems: "center", gap: 1, verticalAlign: "middle", fontWeight: 800, m: 0 }}>
+        Recent activity
+        {openDamage.length > 0 && <Chip component="span" size="small" color="warning" label={`${openDamage.length} damage issue${openDamage.length === 1 ? "" : "s"} open`} />}
+      </Typography>
     </Box>
     <Box sx={{ mt: 1, minWidth: 0 }}>
       {activity.length === 0 ? <Typography color="text.secondary">No recent equipment activity has been recorded yet.</Typography> : <Stack spacing={1} data-testid="equipment-recent-activity" sx={{ minWidth: 0 }}>
