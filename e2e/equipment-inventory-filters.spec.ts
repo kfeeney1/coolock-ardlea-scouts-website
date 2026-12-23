@@ -144,3 +144,35 @@ test("equipment store filters retain their viewport when applied, changed and cl
   await expect.poll(() => new URL(page.url()).searchParams.has("store")).toBe(false);
   await assertStoreFilterVisible();
 });
+
+test("equipment hub prioritises operational actions on mobile and keeps inventory alongside them on desktop", async ({ page }, testInfo) => {
+  desktopOnly(testInfo);
+  const account = adminCredentials();
+  test.skip(!account, "Configure the seeded E2E admin account to run this check.");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loginLeader(page, account!);
+  await page.goto("/leader/equipment");
+  const inventory = page.getByTestId("equipment-inventory-region");
+  const checkout = page.getByTestId("equipment-hub-loans");
+  const issues = page.getByTestId("equipment-incidents-panel");
+  const activity = page.getByTestId("equipment-activity-disclosure");
+  await expect(checkout.getByRole("button", { name: "Check out equipment" })).toBeVisible();
+  expect((await inventory.boundingBox())!.x).toBeLessThan((await checkout.boundingBox())!.x);
+  await expect(activity).toHaveJSProperty("open", true);
+  await testInfo.attach("equipment-desktop", { body: await page.screenshot(), contentType: "image/png" });
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect(activity).toHaveJSProperty("open", false);
+  expect((await checkout.boundingBox())!.y).toBeLessThan((await issues.boundingBox())!.y);
+  expect((await issues.boundingBox())!.y).toBeLessThan((await inventory.boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await testInfo.attach("equipment-320px", { body: await page.screenshot(), contentType: "image/png" });
+  await activity.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(activity).toHaveJSProperty("open", true);
+
+  const available = page.getByRole("button", { name: "Show available in detailed inventory" });
+  await available.click();
+  await expect(available).toHaveAttribute("aria-pressed", "true");
+  await expect(inventory.getByRole("heading", { name: "Detailed inventory", exact: true })).toBeFocused();
+});

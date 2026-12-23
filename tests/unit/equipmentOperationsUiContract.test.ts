@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 const pagePath = new URL("../../src/pages/EquipmentManagement.tsx", import.meta.url);
 const reportsPath = new URL("../../src/components/admin/EquipmentReportsPanel.tsx", import.meta.url);
 const dashboardPath = new URL("../../src/components/admin/EquipmentOperationsDashboard.tsx", import.meta.url);
+const activityPath = new URL("../../src/components/admin/EquipmentRecentActivity.tsx", import.meta.url);
 
 describe("equipment operations UI contracts", () => {
   it("places the operational dashboard before the detailed inventory", async () => {
@@ -20,10 +21,11 @@ describe("equipment operations UI contracts", () => {
   it("dashboard surfaces stock status and recent checkout, check-in and damage activity", async () => {
     const source = await readFile(dashboardPath, "utf8");
     assert.match(source, /Equipment overview/);
-    assert.match(source, /Recent activity/);
-    assert.match(source, /Damage reported/);
-    assert.match(source, /Checked out/);
-    assert.match(source, /Checked in/);
+    const activity = await readFile(activityPath, "utf8");
+    assert.match(activity, /Recent activity/);
+    assert.match(activity, /Damage reported/);
+    assert.match(activity, /Checked out/);
+    assert.match(activity, /Checked in/);
   });
 
   it("does not prepend a UTF-8 BOM to downloaded equipment CSV files", async () => {

@@ -4,22 +4,22 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   Container,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Paper,
-  Stack,
   Typography
 } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import EquipmentHubLayout from "../components/admin/EquipmentHubLayout";
 import EquipmentHistoryDialog from "../components/admin/EquipmentHistoryDialog";
 import EquipmentItemFormDialog, { EMPTY_EQUIPMENT_FORM } from "../components/admin/EquipmentItemFormDialog";
 import type { EquipmentFormState } from "../components/admin/EquipmentItemFormDialog";
 import EquipmentIncidentsPanel from "../components/admin/EquipmentIncidentsPanel";
+import EquipmentInventoryCards from "../components/admin/EquipmentInventoryCards";
+import EquipmentRecentActivity from "../components/admin/EquipmentRecentActivity";
 import EquipmentInventoryFilters, { UNASSIGNED_EQUIPMENT_STORE } from "../components/admin/EquipmentInventoryFilters";
 import EquipmentLoansPanel from "../components/admin/EquipmentLoansPanel";
 import EquipmentOperationsDashboard from "../components/admin/EquipmentOperationsDashboard";
@@ -65,6 +65,7 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
   const [locations, setLocations] = useState<EquipmentOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<EquipmentItem | null | undefined>(undefined);
   const [historyItem, setHistoryItem] = useState<EquipmentItem | null>(null);
@@ -110,6 +111,7 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
 
   const refresh = async () => {
     setLoading(true);
+    setLoadError("");
     setError("");
     try {
       const [nextItems, nextLoans, nextIncidents, nextCategories, nextLocations] = await Promise.all([
@@ -127,7 +129,7 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
       setHistoryItem((current) => current ? nextItems.find((item) => item.id === current.id) ?? current : null);
       setHasLoaded(true);
     } catch (loadError) {
-      setError(applicationErrorMessage(loadError, "Unable to load Equipment & Stores right now.", "EquipmentManagement"));
+      setLoadError(applicationErrorMessage(loadError, "Unable to load Equipment & Stores right now.", "EquipmentManagement"));
     } finally {
       setLoading(false);
     }
@@ -184,7 +186,7 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
     setSearchParams(next);
     setRouteSearchParams(next);
     requestAnimationFrame(() => {
-      inventoryHeadingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      inventoryHeadingRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
       inventoryHeadingRef.current?.focus({ preventScroll: true });
     });
   };
@@ -249,6 +251,8 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
 
 
 
+  const showHub = !inventoryOnly && hasLoaded;
+
   if (inventoryOnly && !canManage) return <Box role="alert" sx={{ p: 3 }}>You do not have permission to access Detailed Inventory.</Box>;
 
   return <Box data-testid={`page-${pageIdentity}`} sx={{ minHeight: "100vh", backgroundColor: "background.default", py: { xs: 3, md: 5 } }}>
@@ -257,70 +261,49 @@ export default function EquipmentManagement({ inventoryOnly = false }: { invento
       <LeaderPageHeader title={pageTitle} />
       {!canManage && <Alert severity="info" sx={{ mb: 2 }}>You can view the group catalogue, check equipment in or out for your assigned section, report issues from your section holdings, and view equipment history. Stock records and moves remain restricted to the Quartermaster / Bo'sun, Group Leader, Deputy Group Leader and administrator roles.</Alert>}
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-      {highlightedIssueId && !incidents.some((incident) => incident.id === highlightedIssueId && canUseEquipmentForSection(adminProfile, incident.section)) && <Alert severity="warning" sx={{ mb: 2 }} data-testid="equipment-issue-fallback">That equipment issue is no longer available in your scope. You can review the current open equipment issues from the reported issues page.</Alert>}
+      {hasLoaded && highlightedIssueId && !incidents.some((incident) => incident.id === highlightedIssueId && canUseEquipmentForSection(adminProfile, incident.section)) && <Alert severity="warning" sx={{ mb: 2 }} data-testid="equipment-issue-fallback">That equipment issue is no longer available in your scope. You can review the current open equipment issues from the reported issues page.</Alert>}
 
       {!inventoryOnly && canManage && <Button component={Link} to="/leader/equipment/inventory?view=quartermaster" variant="outlined" sx={{ mb: 2, mr: 1, minHeight: 44, width: { xs: "100%", sm: "auto" } }}>Open Detailed Inventory</Button>}
       {inventoryOnly && <Button component={Link} to="/leader/equipment?view=quartermaster" variant="outlined" sx={{ mb: 2, minHeight: 44 }}>Back to Equipment & Stores</Button>}
       {!inventoryOnly && hasLoaded && equipmentReportAccess(adminProfile).canOpen && <Button component={Link} to="/leader/qm-reports" variant="outlined" sx={{ mb: 2, minHeight: 44, width: { xs: "100%", sm: "auto" } }}>Open QM Reports</Button>}
-      {!inventoryOnly && hasLoaded && canManage && <EquipmentOperationsDashboard items={items} loans={loans} incidents={incidents} onFilterInventory={showInventoryFilter} />}
-      {!inventoryOnly && hasLoaded && <EquipmentIncidentsPanel profile={adminProfile} items={items} loans={loans} incidents={incidents} highlightedIncidentId={highlightedIssueId} showIssueList={false} showDescription={false} viewAllTo={`/leader/equipment/issues${navigationView ? `?view=${encodeURIComponent(navigationView)}` : ""}`} onChanged={refresh} onError={setError} />}
-      {!inventoryOnly && hasLoaded && <EquipmentLoansPanel profile={adminProfile} items={items} loans={loans} onChanged={refresh} onError={setError} />}
-
-      <Box data-testid="equipment-inventory-section" sx={{ scrollMarginTop: { xs: "88px", md: "104px" } }}>
-        <Typography ref={inventoryHeadingRef} tabIndex={-1} variant="h5" sx={{ fontWeight: 800, mb: 1, scrollMarginTop: { xs: "104px", md: "120px" }, "&:focus": { outline: "none" } }}>Detailed inventory</Typography>
-      <EquipmentInventoryFilters
-        search={search}
-        status={statusFilter}
-        category={categoryFilter}
-        store={locationFilter}
-        showArchived={showArchived}
-        categories={categoryNames}
-        stores={locationNames}
-        hasUnassignedStore={hasUnassignedStore}
-        canManage={canManage}
-        hasActiveFilters={hasActiveFilters}
-        loading={loading}
-        resultCount={visibleItems.length}
-        onSearchChange={(value) => updateFilterParam("q", value, "")}
-        onStatusChange={(value) => updateFilterParam("status", value)}
-        onCategoryChange={(value) => updateFilterParam("category", value)}
-        onStoreChange={(value) => updateFilterParam("store", value)}
-        onAddEquipment={openCreate}
-        onManageStores={() => setManageLocationsOpen(true)}
-        onManageCategories={() => setManageCategoriesOpen(true)}
-        onToggleArchived={() => updateFilterParam("archived", showArchived ? "" : "1", "")}
-        onReset={resetFilters}
-      />
-      </Box>
-
-      {loading ? <Alert severity="info">Loading equipment…</Alert> : items.length === 0 ? <Alert severity="info">No equipment has been added yet.</Alert> : visibleItems.length === 0 ? <Alert severity="info">No equipment matches the current filters.</Alert> : (
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2 }}>
-          {visibleItems.map((item) => {
-            const available = availableEquipmentQuantity(item);
-            return <Paper key={item.id} data-testid={`equipment-inventory-card-${item.id}`} variant="outlined" sx={{ p: 2.5, opacity: item.archived ? 0.65 : 1 }}>
-              <Stack spacing={1.25}>
-                <Box><Button component={Link} to={`/leader/equipment/${encodeURIComponent(item.id)}`} variant="outlined" color="secondary" sx={{ p: 1, minHeight: 44, fontSize: "1.1rem", fontWeight: 800, textAlign: "left", justifyContent: "flex-start" }}>{item.name}</Button><Typography color="text.secondary">{item.category} · Store: {item.location || "No Store assigned"}</Typography></Box>
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-                  <Chip label={`${item.totalQuantity} total`} color="primary" />
-                  <Chip label={`${available} available`} color={available === 0 ? "warning" : "success"} variant="outlined" />
-                  {item.checkedOutQuantity > 0 && <Chip label={`${item.checkedOutQuantity} checked out`} variant="outlined" />}
-                  {item.unavailableQuantity > 0 && <Chip label={`${item.unavailableQuantity} unavailable`} color="warning" />}
-                  <Chip label={item.trackingMode === "individual" ? "Individually tracked" : "Quantity tracked"} variant="outlined" />
-                  <Chip label={item.condition.replace("-", " ")} variant="outlined" />
-                  {item.archived && <Chip label="Archived" />}
-                </Stack>
-                {item.notes && <Typography variant="body2">{item.notes}</Typography>}
-                <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-                  <Button size="small" variant="outlined" onClick={(e) => { e.stopPropagation(); setHistoryItem(item); }}>History</Button>
-                  {canManage && !item.archived && available > 0 && <Button component={Link} to={`/leader/equipment/${encodeURIComponent(item.id)}/move-store`} size="small" variant="outlined">Move Store</Button>}
-                  {canManage && <Button component={Link} to={`/leader/equipment/${encodeURIComponent(item.id)}`} size="small" variant="contained">Edit</Button>}
-                  {canManage && <Button size="small" variant="outlined" color={item.archived ? "success" : "warning"} disabled={!item.archived && (item.checkedOutQuantity > 0 || item.unavailableQuantity > 0)} onClick={(e) => { e.stopPropagation(); setArchiveTarget(item); }}>{item.archived ? "Restore" : "Archive"}</Button>}
-                </Stack>
-              </Stack>
-            </Paper>;
-          })}
+      <EquipmentHubLayout
+        overview={showHub && canManage && <EquipmentOperationsDashboard items={items} loans={loans} incidents={incidents} onFilterInventory={showInventoryFilter} activeFilter={statusFilter} />}
+        loans={showHub && <EquipmentLoansPanel profile={adminProfile} items={items} loans={loans} onChanged={refresh} onError={setError} />}
+        issues={showHub && <EquipmentIncidentsPanel profile={adminProfile} items={items} loans={loans} incidents={incidents} highlightedIncidentId={highlightedIssueId} showIssueList={false} showDescription={false} viewAllTo={`/leader/equipment/issues${navigationView ? `?view=${encodeURIComponent(navigationView)}` : ""}`} onChanged={refresh} onError={setError} />}
+        activity={showHub && canManage && <EquipmentRecentActivity loans={loans} incidents={incidents} />}
+      >
+        <Box data-testid="equipment-inventory-section" sx={{ scrollMarginTop: { xs: "88px", md: "104px" } }}>
+          <Typography ref={inventoryHeadingRef} tabIndex={-1} variant="h5" sx={{ fontWeight: 800, mb: 1, scrollMarginTop: { xs: "104px", md: "120px" }, "&:focus": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 3 } }}>Detailed inventory</Typography>
+          <EquipmentInventoryFilters
+            search={search}
+            status={statusFilter}
+            category={categoryFilter}
+            store={locationFilter}
+            showArchived={showArchived}
+            categories={categoryNames}
+            stores={locationNames}
+            hasUnassignedStore={hasUnassignedStore}
+            canManage={canManage}
+            hasActiveFilters={hasActiveFilters}
+            loading={loading || !hasLoaded}
+            resultCount={visibleItems.length}
+            onSearchChange={(value) => updateFilterParam("q", value, "")}
+            onStatusChange={(value) => updateFilterParam("status", value)}
+            onCategoryChange={(value) => updateFilterParam("category", value)}
+            onStoreChange={(value) => updateFilterParam("store", value)}
+            onAddEquipment={openCreate}
+            onManageStores={() => setManageLocationsOpen(true)}
+            onManageCategories={() => setManageCategoriesOpen(true)}
+            onToggleArchived={() => updateFilterParam("archived", showArchived ? "" : "1", "")}
+            onReset={resetFilters}
+          />
         </Box>
-      )}
+
+        {loading ? <Alert severity="info" role="status">Loading equipment…</Alert> : loadError ? <Alert severity="error"
+          action={<Button color="inherit" sx={{ minHeight: 44 }} onClick={() => void refresh()}>Retry</Button>}>{loadError}</Alert> : items.length === 0 ? <Alert severity="info">No equipment has been added yet.</Alert> : visibleItems.length === 0 ? <Alert severity="info">No equipment matches the current filters.</Alert> : (
+          <EquipmentInventoryCards items={visibleItems} canManage={canManage} inventoryOnly={inventoryOnly} onHistory={setHistoryItem} onArchive={setArchiveTarget} />
+        )}
+      </EquipmentHubLayout>
 
       <EquipmentItemFormDialog
         open={editing !== undefined}

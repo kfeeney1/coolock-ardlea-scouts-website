@@ -82,6 +82,11 @@ test("damaged equipment issues keep independent state and dashboard tiles open t
   const originalViewport = page.viewportSize()!;
   for (const width of [320, 412, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    const disclosure = page.getByTestId("equipment-activity-disclosure");
+    if (width === 320) {
+      await expect(disclosure).toHaveJSProperty("open", false);
+      await disclosure.locator("summary").click();
+    }
     await expect(firstActivity).toBeVisible();
     await expect(firstActivity).toHaveAttribute("href", new RegExp(`/leader/equipment/${itemIds.get(firstName)}\\?issue=`));
     await expect.poll(() => activityList.evaluate((list) => {
