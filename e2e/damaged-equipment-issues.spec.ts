@@ -76,13 +76,13 @@ test("damaged equipment issues keep independent state and dashboard tiles open t
 
   // SW-366: preserve the complete operational text and record action while
   // containing card borders, text and date badges at responsive widths.
+  const disclosure = page.getByTestId("equipment-activity-disclosure");
   const activityList = page.getByTestId("equipment-recent-activity");
   const firstActivity = activityList.getByRole("link").filter({ hasText: firstName });
-  await expect(firstActivity).toContainText(firstDescription);
   const originalViewport = page.viewportSize()!;
+  const originallyOpen = await disclosure.evaluate((element: HTMLDetailsElement) => element.open);
   for (const width of [320, 412, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    const disclosure = page.getByTestId("equipment-activity-disclosure");
     if (width === 320) {
       await expect(disclosure).toHaveJSProperty("open", false);
       await disclosure.locator("summary").click();
@@ -108,6 +108,10 @@ test("damaged equipment issues keep independent state and dashboard tiles open t
     await expect(firstActivity.locator(".MuiChip-label")).toHaveText(/\d{2}-\d{2}-\d{4}/);
   }
   await page.setViewportSize(originalViewport);
+  if (!originallyOpen) {
+    await expect(disclosure).toHaveJSProperty("open", false);
+    await disclosure.locator("summary").click();
+  }
   await firstActivity.click();
   await expect(page).toHaveURL(new RegExp(`/leader/equipment/${itemIds.get(firstName)}\\?issue=`));
   await expect(page.getByTestId("equipment-record-summary")).toBeVisible();
